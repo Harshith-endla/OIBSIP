@@ -2,7 +2,6 @@
 package com.reservation.database;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -114,49 +113,6 @@ public class DatabaseSchema {
                         FOREIGN KEY (reservation_id, schedule_id)
                             REFERENCES Reservations(reservation_id, schedule_id)
                     )
-                    """);
-        }
-
-        // Upgrade existing databases when necessary.
-        migrateUserRole(connection);
-    }
-
-    // Checks whether a table contains a particular column.
-    private static boolean hasColumn(
-            Connection connection,
-            String tableName,
-            String columnName) throws SQLException {
-
-        String sql = "PRAGMA table_info(" + tableName + ")";
-
-        try (Statement statement = connection.createStatement();
-                ResultSet resultSet = statement.executeQuery(sql)) {
-
-            while (resultSet.next()) {
-                if (columnName.equalsIgnoreCase(
-                        resultSet.getString("name"))) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    // Adds the role column to older Users tables.
-    private static void migrateUserRole(
-            Connection connection) throws SQLException {
-
-        if (hasColumn(connection, "Users", "role")) {
-            return;
-        }
-
-        try (Statement statement = connection.createStatement()) {
-
-            statement.execute("""
-                    ALTER TABLE Users
-                    ADD COLUMN role TEXT NOT NULL DEFAULT 'USER'
-                    CHECK (role IN ('ADMIN', 'USER'))
                     """);
         }
     }

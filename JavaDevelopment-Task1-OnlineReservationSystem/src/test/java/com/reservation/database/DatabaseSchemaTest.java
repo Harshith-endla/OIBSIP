@@ -110,24 +110,30 @@ class DatabaseSchemaTest {
     }
 
     @Test
-    void shouldMigrateExistingUsersToDefaultUserRole() throws Exception {
+    void shouldCreateUsersTableWithDefaultUserRole() throws Exception {
 
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
 
-            // Simulate the old Users table without a role column.
+            // Create tables using the current database schema.
+            DatabaseSchema.createTables(connection);
+
+            Set<String> actualColumns = new HashSet<>();
+
+            try (Statement statement = connection.createStatement();
+                    ResultSet resultSet = statement.executeQuery(
+                            "PRAGMA table_info(Users)")) {
+
+                while (resultSet.next()) {
+                    actualColumns.add(resultSet.getString("name"));
+                }
+            }
+
+            // Verify that role is part of the initial Users table schema.
+            assertTrue(actualColumns.contains("role"));
+
+            // Insert a user without explicitly providing a role.
             try (Statement statement = connection.createStatement()) {
 
-                statement.execute("""
-                        CREATE TABLE Users (
-                            user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            full_name TEXT NOT NULL,
-                            email TEXT NOT NULL UNIQUE,
-                            phone TEXT NOT NULL,
-                            password_hash TEXT NOT NULL
-                        )
-                        """);
-
-                // Insert a user into the old table.
                 statement.execute("""
                         INSERT INTO Users (
                             full_name,
@@ -144,13 +150,10 @@ class DatabaseSchemaTest {
                         """);
             }
 
-            // Run schema initialization and role migration.
-            DatabaseSchema.createTables(connection);
-
-            // Verify that the existing user was preserved.
+            // Verify that the default role is USER.
             try (Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("""
-                            SELECT user_id, full_name, email, phone, password_hash, role
+                            SELECT user_id, full_name, email, role
                             FROM Users
                             WHERE email = 'test@example.com'
                             """)) {
@@ -160,15 +163,12 @@ class DatabaseSchemaTest {
                 assertEquals(1, resultSet.getInt("user_id"));
                 assertEquals("Test User", resultSet.getString("full_name"));
                 assertEquals("test@example.com", resultSet.getString("email"));
-                assertEquals("9876543210", resultSet.getString("phone"));
-                assertEquals("test-password-hash",
-                        resultSet.getString("password_hash"));
                 assertEquals("USER", resultSet.getString("role"));
 
                 assertFalse(resultSet.next());
             }
 
-            // Run schema initialization again to verify migration safety.
+            // Verify that running schema initialization again is safe.
             DatabaseSchema.createTables(connection);
 
             try (Statement statement = connection.createStatement();
