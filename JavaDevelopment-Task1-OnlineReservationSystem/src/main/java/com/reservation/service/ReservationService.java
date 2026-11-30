@@ -6,6 +6,7 @@ import com.reservation.model.ReservationPassenger;
 import com.reservation.model.Train;
 import com.reservation.model.TrainSchedule;
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.repository.ReservationRepository;
 import com.reservation.repository.TrainRepository;
 
@@ -173,7 +174,7 @@ public class ReservationService {
                     "A valid logged-in user is required.");
         }
 
-        if (!"USER".equals(user.getRole())) {
+        if (!UserRole.USER.equals(user.getRole())) {
             throw new IllegalArgumentException(
                     "Only registered users can book tickets.");
         }

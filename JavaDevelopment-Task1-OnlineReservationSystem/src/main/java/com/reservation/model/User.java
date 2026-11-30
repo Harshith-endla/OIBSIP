@@ -25,7 +25,7 @@ public class User {
                 email,
                 phone,
                 passwordHash,
-                "USER");
+                UserRole.USER);
     }
 
     // Constructor that accepts an explicit user role.

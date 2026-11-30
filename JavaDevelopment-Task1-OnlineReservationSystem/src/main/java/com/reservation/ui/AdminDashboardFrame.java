@@ -2,6 +2,7 @@
 package com.reservation.ui;
 
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -17,8 +18,7 @@ public class AdminDashboardFrame extends JFrame {
             throw new IllegalArgumentException(
                     "User cannot be null.");
         }
-
-        if (!"ADMIN".equals(user.getRole())) {
+        if (!UserRole.ADMIN.equals(user.getRole())) {
             throw new IllegalArgumentException(
                     "Only administrators can access this dashboard.");
         }

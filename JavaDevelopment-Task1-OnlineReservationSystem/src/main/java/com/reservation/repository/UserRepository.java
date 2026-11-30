@@ -3,6 +3,7 @@ package com.reservation.repository;
 
 import com.reservation.database.DatabaseConnection;
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.security.PasswordUtil;
 
 import java.security.GeneralSecurityException;
@@ -31,12 +32,41 @@ public class UserRepository {
     }
 
     // Registers a new user with the default USER role.
-    // Only the password hash is stored in the database.
     public User registerUser(
             String fullName,
             String email,
             String phone,
             char[] password)
+            throws SQLException, GeneralSecurityException {
+
+        return register(
+                fullName, email, phone, password,
+                UserRole.USER,
+                "User registration failed. No user ID was generated.");
+    }
+
+    // Registers an administrator through trusted provisioning only.
+    public User registerAdmin(
+            String fullName,
+            String email,
+            String phone,
+            char[] password)
+            throws SQLException, GeneralSecurityException {
+
+        return register(
+                fullName, email, phone, password,
+                UserRole.ADMIN,
+                "Administrator registration failed. No user ID was generated.");
+    }
+
+    // Shared registration logic for users and administrators.
+    private User register(
+            String fullName,
+            String email,
+            String phone,
+            char[] password,
+            String role,
+            String errorMessage)
             throws SQLException, GeneralSecurityException {
 
         // Check whether an account already exists with this email.
@@ -45,65 +75,38 @@ public class UserRepository {
                     "An account with this email already exists.");
         }
 
+        // Only the password hash is stored in the database.
         String passwordHash = PasswordUtil.hashPassword(password);
 
         String sql = """
                 INSERT INTO Users
                     (full_name, email, phone, password_hash, role)
-                VALUES (?, ?, ?, ?, 'USER')
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         if (testConnection != null) {
-            return registerUserUsingConnection(
-                    testConnection, sql, fullName, email, phone, passwordHash);
+            return registerUsingConnection(
+                    testConnection, sql, fullName, email,
+                    phone, passwordHash, role, errorMessage);
         }
 
         try (Connection connection = DatabaseConnection.getConnection()) {
-            return registerUserUsingConnection(
-                    connection, sql, fullName, email, phone, passwordHash);
+            return registerUsingConnection(
+                    connection, sql, fullName, email,
+                    phone, passwordHash, role, errorMessage);
         }
     }
 
-    // Registers an administrator with the ADMIN role.
-    // This method is intended only for trusted application provisioning.
-    public User registerAdmin(
-            String fullName,
-            String email,
-            String phone,
-            char[] password)
-            throws SQLException, GeneralSecurityException {
-
-        if (findByEmail(email) != null) {
-            throw new SQLException(
-                    "An account with this email already exists.");
-        }
-
-        String passwordHash = PasswordUtil.hashPassword(password);
-
-        String sql = """
-                INSERT INTO Users
-                    (full_name, email, phone, password_hash, role)
-                VALUES (?, ?, ?, ?, 'ADMIN')
-                """;
-
-        if (testConnection != null) {
-            return registerAdminUsingConnection(
-                    testConnection, sql, fullName, email, phone, passwordHash);
-        }
-
-        try (Connection connection = DatabaseConnection.getConnection()) {
-            return registerAdminUsingConnection(
-                    connection, sql, fullName, email, phone, passwordHash);
-        }
-    }
-
-    private User registerAdminUsingConnection(
+    // Executes the common registration SQL using the supplied connection.
+    private User registerUsingConnection(
             Connection connection,
             String sql,
             String fullName,
             String email,
             String phone,
-            String passwordHash) throws SQLException {
+            String passwordHash,
+            String role,
+            String errorMessage) throws SQLException {
 
         try (PreparedStatement statement = connection.prepareStatement(
                 sql,
@@ -113,63 +116,24 @@ public class UserRepository {
             statement.setString(2, email);
             statement.setString(3, phone);
             statement.setString(4, passwordHash);
+            statement.setString(5, role);
 
             statement.executeUpdate();
 
             try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
 
                 if (generatedKeys.next()) {
+
                     return new User(
                             generatedKeys.getInt(1),
                             fullName,
                             email,
                             phone,
                             passwordHash,
-                            "ADMIN");
+                            role);
                 }
 
-                throw new SQLException(
-                        "Administrator registration failed. No user ID was generated.");
-            }
-        }
-    }
-
-    private User registerUserUsingConnection(
-            Connection connection,
-            String sql,
-            String fullName,
-            String email,
-            String phone,
-            String passwordHash) throws SQLException {
-
-        try (PreparedStatement statement = connection.prepareStatement(
-                sql,
-                PreparedStatement.RETURN_GENERATED_KEYS)) {
-
-            statement.setString(1, fullName);
-            statement.setString(2, email);
-            statement.setString(3, phone);
-            statement.setString(4, passwordHash);
-
-            statement.executeUpdate();
-
-            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
-
-                if (generatedKeys.next()) {
-
-                    int userId = generatedKeys.getInt(1);
-
-                    return new User(
-                            userId,
-                            fullName,
-                            email,
-                            phone,
-                            passwordHash,
-                            "USER");
-                }
-
-                throw new SQLException(
-                        "User registration failed. No user ID was generated.");
+                throw new SQLException(errorMessage);
             }
         }
     }

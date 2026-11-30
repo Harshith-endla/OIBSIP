@@ -2,6 +2,7 @@
 package com.reservation.ui;
 
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.service.AuthenticationService;
 
 import javax.swing.*;
@@ -195,7 +196,7 @@ public class LoginFrame extends JFrame {
                         "Login Successful",
                         JOptionPane.INFORMATION_MESSAGE);
 
-                if ("ADMIN".equals(user.getRole())) {
+                if (UserRole.ADMIN.equals(user.getRole())) {
 
                     AdminDashboardFrame adminDashboardFrame = new AdminDashboardFrame(user);
 

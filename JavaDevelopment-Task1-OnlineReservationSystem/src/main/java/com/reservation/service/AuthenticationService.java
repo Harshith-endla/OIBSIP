@@ -2,6 +2,7 @@
 package com.reservation.service;
 
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.repository.UserRepository;
 import com.reservation.security.PasswordUtil;
 
@@ -122,8 +123,8 @@ public class AuthenticationService {
         }
 
         // Reject accounts with missing or unsupported roles.
-        if (!"USER".equals(user.getRole())
-                && !"ADMIN".equals(user.getRole())) {
+        if (!UserRole.USER.equals(user.getRole())
+                && !UserRole.ADMIN.equals(user.getRole())) {
             return null;
         }
 

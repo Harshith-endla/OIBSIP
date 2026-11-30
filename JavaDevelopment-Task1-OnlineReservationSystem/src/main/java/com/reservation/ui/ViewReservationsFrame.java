@@ -3,6 +3,7 @@ package com.reservation.ui;
 
 import com.reservation.model.Reservation;
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.service.ReservationService;
 
 import javax.swing.*;
@@ -23,7 +24,7 @@ public class ViewReservationsFrame extends JFrame {
 
     public ViewReservationsFrame(User user) {
 
-        if (user == null || !"ADMIN".equals(user.getRole())) {
+        if (user == null || !UserRole.ADMIN.equals(user.getRole())) {
             throw new IllegalArgumentException(
                     "Only administrators can view reservations.");
         }

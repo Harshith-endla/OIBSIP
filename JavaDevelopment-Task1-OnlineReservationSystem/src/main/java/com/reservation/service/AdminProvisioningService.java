@@ -1,7 +1,7 @@
-
 package com.reservation.service;
 
 import com.reservation.model.User;
+import com.reservation.model.UserRole;
 import com.reservation.repository.UserRepository;
 import com.reservation.util.ValidationUtil;
 
@@ -84,7 +84,7 @@ public class AdminProvisioningService {
 
         if (existingUser != null) {
 
-            if ("ADMIN".equals(existingUser.getRole())) {
+            if (UserRole.ADMIN.equals(existingUser.getRole())) {
                 System.out.println(
                         "Administrator account already exists. "
                                 + "Skipping administrator provisioning.");
