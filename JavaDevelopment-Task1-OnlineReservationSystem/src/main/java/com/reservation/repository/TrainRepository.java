@@ -34,6 +34,53 @@ public class TrainRepository {
         }
     }
 
+    // Check whether a train number already exists.
+    public boolean existsByTrainNumber(String trainNumber)
+            throws SQLException {
+
+        String sql = """
+                SELECT 1
+                FROM Trains
+                WHERE train_number = ?
+                LIMIT 1
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, trainNumber);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    // Check whether another train uses the supplied train number.
+    public boolean existsByTrainNumberExcludingTrainId(
+            String trainNumber,
+            int trainId) throws SQLException {
+
+        String sql = """
+                SELECT 1
+                FROM Trains
+                WHERE train_number = ?
+                  AND train_id <> ?
+                LIMIT 1
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, trainNumber);
+            statement.setInt(2, trainId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
     // Retrieve all trains.
     public List<Train> getAllTrains() throws SQLException {
 

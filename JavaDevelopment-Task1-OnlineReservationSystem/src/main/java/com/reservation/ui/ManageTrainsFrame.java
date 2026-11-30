@@ -176,6 +176,19 @@ public class ManageTrainsFrame extends JFrame {
 
         try {
 
+            // Check for an existing train number before insertion.
+            if (trainService.isTrainNumberAlreadyUsed(
+                    numberField.getText())) {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "A train with this train number already exists.",
+                        "Duplicate Train Number",
+                        JOptionPane.WARNING_MESSAGE);
+
+                return;
+            }
+
             boolean added = trainService.addTrain(
                     numberField.getText(),
                     nameField.getText(),
@@ -260,6 +273,19 @@ public class ManageTrainsFrame extends JFrame {
         }
 
         try {
+
+            // Check whether another train already uses this number.
+            if (trainService.isTrainNumberUsedByAnotherTrain(
+                    numberField.getText(), trainId)) {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Another train with this train number already exists.",
+                        "Duplicate Train Number",
+                        JOptionPane.WARNING_MESSAGE);
+
+                return;
+            }
 
             boolean updated = trainService.updateTrain(
                     trainId,

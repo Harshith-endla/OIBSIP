@@ -36,13 +36,52 @@ public class TrainService {
         validateTrainDetails(
                 trainNumber, trainName, source, destination);
 
+        String normalizedTrainNumber = trainNumber.trim();
+
+        if (trainRepository.existsByTrainNumber(normalizedTrainNumber)) {
+            throw new IllegalArgumentException(
+                    "A train with this train number already exists.");
+        }
+
         Train train = new Train(
-                trainNumber.trim(),
+                normalizedTrainNumber,
                 trainName.trim(),
                 source.trim(),
                 destination.trim());
 
         return trainRepository.addTrain(train);
+    }
+
+    // Check whether a train number is already used.
+    public boolean isTrainNumberAlreadyUsed(
+            String trainNumber) throws SQLException {
+
+        if (ValidationUtil.isBlank(trainNumber)) {
+            throw new IllegalArgumentException(
+                    "Train number is required.");
+        }
+
+        return trainRepository.existsByTrainNumber(
+                trainNumber.trim());
+    }
+
+    // Check whether another train uses the supplied train number.
+    public boolean isTrainNumberUsedByAnotherTrain(
+            String trainNumber,
+            int trainId) throws SQLException {
+
+        if (ValidationUtil.isBlank(trainNumber)) {
+            throw new IllegalArgumentException(
+                    "Train number is required.");
+        }
+
+        if (trainId <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid train ID.");
+        }
+
+        return trainRepository.existsByTrainNumberExcludingTrainId(
+                trainNumber.trim(), trainId);
     }
 
     // Retrieve all trains.
@@ -75,9 +114,18 @@ public class TrainService {
         validateTrainDetails(
                 trainNumber, trainName, source, destination);
 
+        String normalizedTrainNumber = trainNumber.trim();
+
+        if (trainRepository.existsByTrainNumberExcludingTrainId(
+                normalizedTrainNumber, trainId)) {
+
+            throw new IllegalArgumentException(
+                    "Another train with this train number already exists.");
+        }
+
         Train train = new Train(
                 trainId,
-                trainNumber.trim(),
+                normalizedTrainNumber,
                 trainName.trim(),
                 source.trim(),
                 destination.trim());
