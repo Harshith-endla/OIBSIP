@@ -77,6 +77,12 @@ public class AuthenticationService {
                     "Please enter a valid email address.");
         }
 
+        // Check whether an account already exists with this email.
+        if (userRepository.findByEmail(cleanedEmail) != null) {
+            throw new IllegalArgumentException(
+                    "An account with this email already exists.");
+        }
+
         // Validate Indian mobile number format.
         if (!isValidPhone(cleanedPhone)) {
             throw new IllegalArgumentException(
