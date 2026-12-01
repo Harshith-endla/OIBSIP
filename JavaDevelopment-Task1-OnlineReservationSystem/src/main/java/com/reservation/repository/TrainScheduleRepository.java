@@ -44,9 +44,20 @@ public class TrainScheduleRepository {
         List<TrainSchedule> schedules = new ArrayList<>();
 
         String sql = """
-                SELECT ts.*, t.train_number, t.train_name
+                SELECT
+                    ts.schedule_id,
+                    ts.train_id,
+                    ts.journey_date,
+                    ts.departure_time,
+                    ts.arrival_time,
+                    ts.total_seats,
+                    ts.available_seats,
+                    ts.fare_per_seat,
+                    t.train_number,
+                    t.train_name
                 FROM Train_Schedules ts
-                INNER JOIN Trains t ON ts.train_id = t.train_id
+                INNER JOIN Trains t
+                    ON ts.train_id = t.train_id
                 ORDER BY ts.journey_date, ts.departure_time
                 """;
 
@@ -104,9 +115,20 @@ public class TrainScheduleRepository {
     public TrainSchedule getScheduleById(int scheduleId) throws SQLException {
 
         String sql = """
-                SELECT ts.*, t.train_number, t.train_name
+                SELECT
+                    ts.schedule_id,
+                    ts.train_id,
+                    ts.journey_date,
+                    ts.departure_time,
+                    ts.arrival_time,
+                    ts.total_seats,
+                    ts.available_seats,
+                    ts.fare_per_seat,
+                    t.train_number,
+                    t.train_name
                 FROM Train_Schedules ts
-                INNER JOIN Trains t ON ts.train_id = t.train_id
+                INNER JOIN Trains t
+                    ON ts.train_id = t.train_id
                 WHERE ts.schedule_id = ?
                 """;
 
