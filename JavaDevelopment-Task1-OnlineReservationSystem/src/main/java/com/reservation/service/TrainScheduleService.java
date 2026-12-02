@@ -10,10 +10,18 @@ import com.reservation.util.ValidationUtil;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 
 public class TrainScheduleService {
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("uuuu-MM-dd")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     private final TrainScheduleRepository scheduleRepository;
     private final TrainRepository trainRepository;
@@ -221,25 +229,25 @@ public class TrainScheduleService {
         validateTime(arrivalTime.trim(), "Arrival");
     }
 
-    // Validate ISO date format (yyyy-MM-dd).
+    // Validate the exact date format (yyyy-MM-dd) and calendar date.
     private void validateDate(String journeyDate) {
 
         try {
-            LocalDate.parse(journeyDate);
+            LocalDate.parse(journeyDate, DATE_FORMATTER);
         } catch (DateTimeParseException exception) {
             throw new IllegalArgumentException(
-                    "Journey date must be in yyyy-MM-dd format.");
+                    "Journey date must be a valid date in yyyy-MM-dd format.");
         }
     }
 
-    // Validate time format (HH:mm or HH:mm:ss).
+    // Validate the exact 24-hour time format (HH:mm).
     private void validateTime(String time, String fieldName) {
 
         try {
-            LocalTime.parse(time);
+            LocalTime.parse(time, TIME_FORMATTER);
         } catch (DateTimeParseException exception) {
             throw new IllegalArgumentException(
-                    fieldName + " time must be in HH:mm format.");
+                    fieldName + " time must be a valid time in HH:mm format.");
         }
     }
 }
