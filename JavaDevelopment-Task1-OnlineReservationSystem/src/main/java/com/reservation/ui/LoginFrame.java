@@ -25,17 +25,13 @@ public class LoginFrame extends JFrame {
     private JLabel messageLabel;
 
     public LoginFrame() {
-
         authenticationService = new AuthenticationService();
-
         initializeUI();
     }
 
-    // Configures the login window.
     private void initializeUI() {
-
         setTitle("Online Reservation System - Login");
-        setSize(450, 420);
+        setSize(450, 460);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
@@ -47,24 +43,20 @@ public class LoginFrame extends JFrame {
         JLabel titleLabel = new JLabel(
                 "ONLINE RESERVATION SYSTEM",
                 SwingConstants.CENTER);
-
         titleLabel.setFont(new Font("Arial", Font.BOLD, 20));
 
         JLabel subtitleLabel = new JLabel(
                 "Login to your account",
                 SwingConstants.CENTER);
-
         subtitleLabel.setFont(new Font("Arial", Font.PLAIN, 14));
 
         JPanel headingPanel = new JPanel(new GridLayout(2, 1, 5, 5));
         headingPanel.setBackground(Color.WHITE);
         headingPanel.add(titleLabel);
         headingPanel.add(subtitleLabel);
-
         mainPanel.add(headingPanel, BorderLayout.NORTH);
 
-        // Login form fields.
-        JPanel formPanel = new JPanel(new GridLayout(5, 1, 8, 8));
+        JPanel formPanel = new JPanel(new GridLayout(6, 1, 8, 8));
         formPanel.setBackground(Color.WHITE);
 
         JLabel emailLabel = new JLabel("Email Address");
@@ -75,6 +67,17 @@ public class LoginFrame extends JFrame {
         passwordField = new JPasswordField();
         passwordField.setFont(new Font("Arial", Font.PLAIN, 14));
 
+        JButton forgotPasswordButton = new JButton("Forgot Password?");
+
+        forgotPasswordButton.setForeground(new Color(37, 99, 235));
+        forgotPasswordButton.setBorderPainted(false);
+        forgotPasswordButton.setContentAreaFilled(false);
+        forgotPasswordButton.setFocusPainted(false);
+        forgotPasswordButton.setCursor(
+                new Cursor(Cursor.HAND_CURSOR));
+        forgotPasswordButton.setHorizontalAlignment(
+                SwingConstants.RIGHT);
+
         messageLabel = new JLabel(" ");
         messageLabel.setForeground(Color.RED);
         messageLabel.setHorizontalAlignment(SwingConstants.CENTER);
@@ -83,11 +86,11 @@ public class LoginFrame extends JFrame {
         formPanel.add(emailField);
         formPanel.add(passwordLabel);
         formPanel.add(passwordField);
+        formPanel.add(forgotPasswordButton);
         formPanel.add(messageLabel);
 
         mainPanel.add(formPanel, BorderLayout.CENTER);
 
-        // Login and registration buttons.
         JButton loginButton = new JButton("Login");
         JButton registerButton = new JButton("Register");
 
@@ -100,7 +103,6 @@ public class LoginFrame extends JFrame {
 
         JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 10, 0));
         buttonPanel.setBackground(Color.WHITE);
-
         buttonPanel.add(loginButton);
         buttonPanel.add(registerButton);
 
@@ -108,31 +110,32 @@ public class LoginFrame extends JFrame {
 
         add(mainPanel);
 
-        // Button actions.
         loginButton.addActionListener(e -> handleLogin());
 
         registerButton.addActionListener(e -> openRegistration());
 
+        forgotPasswordButton.addActionListener(
+                e -> openForgotPassword());
+
         getRootPane().setDefaultButton(loginButton);
     }
 
-    // Opens the registration window.
-    private void openRegistration() {
+    private void openForgotPassword() {
+        ForgotPasswordFrame frame = new ForgotPasswordFrame();
+        frame.setVisible(true);
+    }
 
+    private void openRegistration() {
         RegisterFrame registerFrame = new RegisterFrame();
         registerFrame.setVisible(true);
-
         dispose();
     }
 
-    // Validates the email address format.
     private boolean isValidEmail(String email) {
-
         return email != null
                 && EMAIL_PATTERN.matcher(email).matches();
     }
 
-    // Handles user authentication.
     private void handleLogin() {
 
         String email = emailField.getText().trim();
@@ -140,45 +143,33 @@ public class LoginFrame extends JFrame {
 
         try {
 
-            // Check whether both fields are empty.
             if (email.isEmpty() && password.length == 0) {
-
                 messageLabel.setForeground(Color.RED);
                 messageLabel.setText(
                         "Please enter your email and password.");
-
                 return;
             }
 
-            // Check whether the email is empty.
             if (email.isEmpty()) {
-
                 messageLabel.setForeground(Color.RED);
                 messageLabel.setText(
                         "Please enter your email address.");
-
                 emailField.requestFocusInWindow();
                 return;
             }
 
-            // Check whether the password is empty.
             if (password.length == 0) {
-
                 messageLabel.setForeground(Color.RED);
                 messageLabel.setText(
                         "Please enter your password.");
-
                 passwordField.requestFocusInWindow();
                 return;
             }
 
-            // Validate email address format.
             if (!isValidEmail(email)) {
-
                 messageLabel.setForeground(Color.RED);
                 messageLabel.setText(
                         "Please enter a valid email address.");
-
                 emailField.requestFocusInWindow();
                 return;
             }
@@ -214,14 +205,15 @@ public class LoginFrame extends JFrame {
             } else {
 
                 messageLabel.setForeground(Color.RED);
-                messageLabel.setText("Invalid email or password.");
-
+                messageLabel.setText(
+                        "Invalid email or password.");
             }
 
         } catch (SQLException | GeneralSecurityException e) {
 
             messageLabel.setForeground(Color.RED);
-            messageLabel.setText("Unable to complete login.");
+            messageLabel.setText(
+                    "Unable to complete login.");
 
             e.printStackTrace();
 

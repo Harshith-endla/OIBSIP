@@ -6,6 +6,7 @@ public class ReservationPassenger {
     private int passengerId;
     private int reservationId;
     private int scheduleId;
+    private int scheduleClassId;
 
     private String passengerName;
     private String dateOfBirth;
@@ -16,6 +17,7 @@ public class ReservationPassenger {
             int passengerId,
             int reservationId,
             int scheduleId,
+            int scheduleClassId,
             String passengerName,
             String dateOfBirth,
             String gender,
@@ -24,6 +26,7 @@ public class ReservationPassenger {
         this.passengerId = passengerId;
         this.reservationId = reservationId;
         this.scheduleId = scheduleId;
+        this.scheduleClassId = scheduleClassId;
         this.passengerName = passengerName;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
@@ -40,6 +43,10 @@ public class ReservationPassenger {
 
     public int getScheduleId() {
         return scheduleId;
+    }
+
+    public int getScheduleClassId() {
+        return scheduleClassId;
     }
 
     public String getPassengerName() {

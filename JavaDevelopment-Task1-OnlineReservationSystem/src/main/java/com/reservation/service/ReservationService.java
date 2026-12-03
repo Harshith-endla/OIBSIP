@@ -5,11 +5,13 @@ import com.reservation.model.Reservation;
 import com.reservation.model.ReservationPassenger;
 import com.reservation.model.Train;
 import com.reservation.model.TrainSchedule;
+import com.reservation.model.TrainScheduleClass;
 import com.reservation.model.User;
 import com.reservation.model.UserRole;
 import com.reservation.repository.ReservationRepository;
 import com.reservation.repository.TrainRepository;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -22,12 +24,14 @@ public class ReservationService {
 
     private final ReservationRepository reservationRepository;
     private final TrainScheduleService scheduleService;
+    private final TrainScheduleClassService scheduleClassService;
     private final TrainRepository trainRepository;
 
     public ReservationService() {
         this(
                 new ReservationRepository(),
                 new TrainScheduleService(),
+                new TrainScheduleClassService(),
                 new TrainRepository());
     }
 
@@ -37,12 +41,14 @@ public class ReservationService {
         this(
                 reservationRepository,
                 new TrainScheduleService(),
+                new TrainScheduleClassService(),
                 new TrainRepository());
     }
 
     public ReservationService(
             ReservationRepository reservationRepository,
             TrainScheduleService scheduleService,
+            TrainScheduleClassService scheduleClassService,
             TrainRepository trainRepository) {
 
         if (reservationRepository == null) {
@@ -55,6 +61,11 @@ public class ReservationService {
                     "Schedule service cannot be null.");
         }
 
+        if (scheduleClassService == null) {
+            throw new IllegalArgumentException(
+                    "Schedule class service cannot be null.");
+        }
+
         if (trainRepository == null) {
             throw new IllegalArgumentException(
                     "Train repository cannot be null.");
@@ -62,6 +73,7 @@ public class ReservationService {
 
         this.reservationRepository = reservationRepository;
         this.scheduleService = scheduleService;
+        this.scheduleClassService = scheduleClassService;
         this.trainRepository = trainRepository;
     }
 
@@ -69,12 +81,20 @@ public class ReservationService {
     public Reservation createReservation(
             User user,
             int scheduleId,
+            int scheduleClassId,
             List<ReservationPassenger> passengers)
             throws SQLException {
 
-        validateBookingRequest(user, scheduleId, passengers);
+        validateBookingRequest(
+                user,
+                scheduleId,
+                scheduleClassId,
+                passengers);
 
-        List<ReservationPassenger> validatedPassengers = validatePassengers(passengers);
+        List<ReservationPassenger> validatedPassengers = validatePassengers(
+                passengers,
+                scheduleId,
+                scheduleClassId);
 
         TrainSchedule schedule = scheduleService.getScheduleById(scheduleId);
 
@@ -97,12 +117,25 @@ public class ReservationService {
                     "Cannot book tickets for a past journey date.");
         }
 
+        TrainScheduleClass scheduleClass = scheduleClassService.getScheduleClassById(scheduleClassId);
+
+        if (scheduleClass == null) {
+            throw new IllegalArgumentException(
+                    "Selected train class does not exist.");
+        }
+
+        if (scheduleClass.getScheduleId() != scheduleId) {
+            throw new IllegalArgumentException(
+                    "Selected class does not belong to this train schedule.");
+        }
+
         int passengerCount = validatedPassengers.size();
 
-        if (schedule.getAvailableSeats() < passengerCount) {
+        if (scheduleClass.getAvailableSeats() < passengerCount) {
             throw new IllegalArgumentException(
-                    "Only " + schedule.getAvailableSeats()
-                            + " seats are currently available.");
+                    "Only " + scheduleClass.getAvailableSeats()
+                            + " seats are currently available in "
+                            + scheduleClass.getClassType() + " class.");
         }
 
         Train train = trainRepository.getTrainById(
@@ -116,12 +149,13 @@ public class ReservationService {
         int totalFare;
 
         try {
-            totalFare = Math.multiplyExact(
-                    schedule.getFarePerSeat(),
-                    passengerCount);
+            totalFare = BigDecimal.valueOf(scheduleClass.getFarePerSeat())
+                    .multiply(BigDecimal.valueOf(passengerCount))
+                    .intValueExact();
+
         } catch (ArithmeticException exception) {
             throw new IllegalArgumentException(
-                    "Total fare exceeds the supported amount.");
+                    "Total fare must be a valid whole amount within the supported range.");
         }
 
         String pnr = generatePnr();
@@ -138,9 +172,11 @@ public class ReservationService {
                 pnr,
                 user.getUserId(),
                 scheduleId,
+                scheduleClassId,
                 String.join(", ", passengerNames),
                 schedule.getTrainNumber(),
                 schedule.getTrainName(),
+                scheduleClass.getClassType(),
                 train.getSource(),
                 train.getDestination(),
                 schedule.getJourneyDate(),
@@ -167,6 +203,7 @@ public class ReservationService {
     private void validateBookingRequest(
             User user,
             int scheduleId,
+            int scheduleClassId,
             List<ReservationPassenger> passengers) {
 
         if (user == null || user.getUserId() <= 0) {
@@ -184,6 +221,11 @@ public class ReservationService {
                     "Please select a valid train schedule.");
         }
 
+        if (scheduleClassId <= 0) {
+            throw new IllegalArgumentException(
+                    "Please select a valid train class.");
+        }
+
         if (passengers == null
                 || passengers.isEmpty()
                 || passengers.size() > 7) {
@@ -195,7 +237,9 @@ public class ReservationService {
 
     // Validates and normalizes individual passenger details.
     private List<ReservationPassenger> validatePassengers(
-            List<ReservationPassenger> passengers) {
+            List<ReservationPassenger> passengers,
+            int scheduleId,
+            int scheduleClassId) {
 
         List<ReservationPassenger> validatedPassengers = new ArrayList<>();
 
@@ -255,7 +299,8 @@ public class ReservationService {
                     new ReservationPassenger(
                             0,
                             0,
-                            0,
+                            scheduleId,
+                            scheduleClassId,
                             name.trim(),
                             birthDate.toString(),
                             gender,

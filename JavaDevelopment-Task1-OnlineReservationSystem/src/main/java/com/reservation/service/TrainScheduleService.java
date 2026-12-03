@@ -53,17 +53,13 @@ public class TrainScheduleService {
             int trainId,
             String journeyDate,
             String departureTime,
-            String arrivalTime,
-            int totalSeats,
-            int farePerSeat) throws SQLException {
+            String arrivalTime) throws SQLException {
 
         validateScheduleDetails(
                 trainId,
                 journeyDate,
                 departureTime,
-                arrivalTime,
-                totalSeats,
-                farePerSeat);
+                arrivalTime);
 
         Train train = trainRepository.getTrainById(trainId);
 
@@ -79,10 +75,7 @@ public class TrainScheduleService {
                 train.getTrainName(),
                 journeyDate.trim(),
                 departureTime.trim(),
-                arrivalTime.trim(),
-                totalSeats,
-                totalSeats,
-                farePerSeat);
+                arrivalTime.trim());
 
         return scheduleRepository.addSchedule(schedule);
     }
@@ -92,7 +85,7 @@ public class TrainScheduleService {
         return scheduleRepository.getAllSchedules();
     }
 
-    // Retrieve future schedules with available seats for ticket booking.
+    // Retrieve future schedules with at least one available class.
     public List<TrainSchedule> getAvailableSchedulesForBooking()
             throws SQLException {
 
@@ -111,15 +104,13 @@ public class TrainScheduleService {
         return scheduleRepository.getScheduleById(scheduleId);
     }
 
-    // Update an existing schedule while preserving booked seats.
+    // Update an existing train schedule.
     public boolean updateSchedule(
             int scheduleId,
             int trainId,
             String journeyDate,
             String departureTime,
-            String arrivalTime,
-            int totalSeats,
-            int farePerSeat) throws SQLException {
+            String arrivalTime) throws SQLException {
 
         if (scheduleId <= 0) {
             throw new IllegalArgumentException(
@@ -130,9 +121,7 @@ public class TrainScheduleService {
                 trainId,
                 journeyDate,
                 departureTime,
-                arrivalTime,
-                totalSeats,
-                farePerSeat);
+                arrivalTime);
 
         TrainSchedule existingSchedule = scheduleRepository.getScheduleById(scheduleId);
 
@@ -148,17 +137,6 @@ public class TrainScheduleService {
                     "Selected train does not exist.");
         }
 
-        int bookedSeats = existingSchedule.getTotalSeats()
-                - existingSchedule.getAvailableSeats();
-
-        if (totalSeats < bookedSeats) {
-            throw new IllegalArgumentException(
-                    "Total seats cannot be less than the number "
-                            + "of already booked seats (" + bookedSeats + ").");
-        }
-
-        int availableSeats = totalSeats - bookedSeats;
-
         TrainSchedule updatedSchedule = new TrainSchedule(
                 scheduleId,
                 trainId,
@@ -166,10 +144,7 @@ public class TrainScheduleService {
                 train.getTrainName(),
                 journeyDate.trim(),
                 departureTime.trim(),
-                arrivalTime.trim(),
-                totalSeats,
-                availableSeats,
-                farePerSeat);
+                arrivalTime.trim());
 
         return scheduleRepository.updateSchedule(updatedSchedule);
     }
@@ -197,9 +172,7 @@ public class TrainScheduleService {
             int trainId,
             String journeyDate,
             String departureTime,
-            String arrivalTime,
-            int totalSeats,
-            int farePerSeat) {
+            String arrivalTime) {
 
         if (trainId <= 0) {
             throw new IllegalArgumentException(
@@ -212,16 +185,6 @@ public class TrainScheduleService {
 
             throw new IllegalArgumentException(
                     "Journey date and both timings are required.");
-        }
-
-        if (totalSeats <= 0) {
-            throw new IllegalArgumentException(
-                    "Total seats must be greater than zero.");
-        }
-
-        if (farePerSeat < 0) {
-            throw new IllegalArgumentException(
-                    "Fare cannot be negative.");
         }
 
         validateDate(journeyDate.trim());

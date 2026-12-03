@@ -67,10 +67,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
                 "Train Name",
                 "Journey Date",
                 "Departure",
-                "Arrival",
-                "Total Seats",
-                "Available Seats",
-                "Fare"
+                "Arrival"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
@@ -147,10 +144,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
                         schedule.getTrainName(),
                         schedule.getJourneyDate(),
                         schedule.getDepartureTime(),
-                        schedule.getArrivalTime(),
-                        schedule.getTotalSeats(),
-                        schedule.getAvailableSeats(),
-                        schedule.getFarePerSeat()
+                        schedule.getArrivalTime()
                 });
             }
 
@@ -172,16 +166,12 @@ public class ManageTrainSchedulesFrame extends JFrame {
         JTextField dateField = new JTextField();
         JTextField departureField = new JTextField();
         JTextField arrivalField = new JTextField();
-        JTextField seatsField = new JTextField();
-        JTextField fareField = new JTextField();
 
         JPanel formPanel = createScheduleForm(
                 trainComboBox,
                 dateField,
                 departureField,
-                arrivalField,
-                seatsField,
-                fareField);
+                arrivalField);
 
         int choice = JOptionPane.showConfirmDialog(
                 this,
@@ -207,9 +197,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
                     selectedTrain.getTrainId(),
                     dateField.getText(),
                     departureField.getText(),
-                    arrivalField.getText(),
-                    Integer.parseInt(seatsField.getText().trim()),
-                    Integer.parseInt(fareField.getText().trim()));
+                    arrivalField.getText());
 
             if (added) {
 
@@ -221,14 +209,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
                 loadSchedules();
             }
-
-        } catch (NumberFormatException e) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Total seats and fare must be valid whole numbers.",
-                    "Invalid Input",
-                    JOptionPane.WARNING_MESSAGE);
 
         } catch (IllegalArgumentException e) {
 
@@ -295,19 +275,11 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
             JTextField arrivalField = new JTextField(schedule.getArrivalTime());
 
-            JTextField seatsField = new JTextField(
-                    String.valueOf(schedule.getTotalSeats()));
-
-            JTextField fareField = new JTextField(
-                    String.valueOf(schedule.getFarePerSeat()));
-
             JPanel formPanel = createScheduleForm(
                     trainComboBox,
                     dateField,
                     departureField,
-                    arrivalField,
-                    seatsField,
-                    fareField);
+                    arrivalField);
 
             int choice = JOptionPane.showConfirmDialog(
                     this,
@@ -332,9 +304,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
                     selectedTrain.getTrainId(),
                     dateField.getText(),
                     departureField.getText(),
-                    arrivalField.getText(),
-                    Integer.parseInt(seatsField.getText().trim()),
-                    Integer.parseInt(fareField.getText().trim()));
+                    arrivalField.getText());
 
             if (updated) {
 
@@ -354,14 +324,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
                         "Update Failed",
                         JOptionPane.WARNING_MESSAGE);
             }
-
-        } catch (NumberFormatException e) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Total seats and fare must be valid whole numbers.",
-                    "Invalid Input",
-                    JOptionPane.WARNING_MESSAGE);
 
         } catch (IllegalArgumentException e) {
 
@@ -441,7 +403,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
             showError(
                     "Unable to delete this schedule. It may have "
-                            + "associated reservations.",
+                            + "associated reservations or class records.",
                     e);
         }
     }
@@ -495,14 +457,12 @@ public class ManageTrainSchedulesFrame extends JFrame {
         }
     }
 
-    // Creates the schedule input form.
+    // Creates the train schedule input form.
     private JPanel createScheduleForm(
             JComboBox<Train> trainComboBox,
             JTextField dateField,
             JTextField departureField,
-            JTextField arrivalField,
-            JTextField seatsField,
-            JTextField fareField) {
+            JTextField arrivalField) {
 
         JPanel formPanel = new JPanel(
                 new GridLayout(0, 2, 10, 10));
@@ -518,12 +478,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
         formPanel.add(new JLabel("Arrival Time (HH:mm):"));
         formPanel.add(arrivalField);
-
-        formPanel.add(new JLabel("Total Seats:"));
-        formPanel.add(seatsField);
-
-        formPanel.add(new JLabel("Fare Per Seat:"));
-        formPanel.add(fareField);
 
         return formPanel;
     }

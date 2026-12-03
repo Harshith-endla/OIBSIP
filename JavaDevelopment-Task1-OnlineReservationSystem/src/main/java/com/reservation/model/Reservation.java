@@ -7,10 +7,12 @@ public class Reservation {
     private String pnr;
     private int userId;
     private int scheduleId;
+    private int scheduleClassId;
 
     private String passengerName;
     private String trainNumber;
     private String trainName;
+    private String classType;
 
     private String source;
     private String destination;
@@ -29,9 +31,11 @@ public class Reservation {
             String pnr,
             int userId,
             int scheduleId,
+            int scheduleClassId,
             String passengerName,
             String trainNumber,
             String trainName,
+            String classType,
             String source,
             String destination,
             String journeyDate,
@@ -46,9 +50,11 @@ public class Reservation {
         this.pnr = pnr;
         this.userId = userId;
         this.scheduleId = scheduleId;
+        this.scheduleClassId = scheduleClassId;
         this.passengerName = passengerName;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
+        this.classType = classType;
         this.source = source;
         this.destination = destination;
         this.journeyDate = journeyDate;
@@ -76,6 +82,10 @@ public class Reservation {
         return scheduleId;
     }
 
+    public int getScheduleClassId() {
+        return scheduleClassId;
+    }
+
     public String getPassengerName() {
         return passengerName;
     }
@@ -86,6 +96,10 @@ public class Reservation {
 
     public String getTrainName() {
         return trainName;
+    }
+
+    public String getClassType() {
+        return classType;
     }
 
     public String getSource() {

@@ -47,6 +47,8 @@ public class DatabaseSchema {
                     """);
 
             // 3. Train_Schedules table
+            // Class-specific seats and fares are managed separately
+            // in Train_Schedule_Classes.
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Train_Schedules (
                         schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,14 +56,6 @@ public class DatabaseSchema {
                         journey_date TEXT NOT NULL,
                         departure_time TEXT NOT NULL,
                         arrival_time TEXT NOT NULL,
-                        total_seats INTEGER NOT NULL CHECK (total_seats > 0),
-                        available_seats INTEGER NOT NULL,
-                        fare_per_seat INTEGER NOT NULL CHECK (fare_per_seat >= 0),
-
-                        CHECK (
-                            available_seats >= 0
-                            AND available_seats <= total_seats
-                        ),
 
                         UNIQUE (train_id, journey_date),
 
@@ -70,48 +64,89 @@ public class DatabaseSchema {
                     )
                     """);
 
-            // 4. Reservations table
+            // 4. Train_Schedule_Classes table
+            // Each schedule can offer multiple travel classes.
+            // Seat availability and fare are maintained independently
+            // for every class.
             statement.execute("""
-                    CREATE TABLE IF NOT EXISTS Reservations (
-                        reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        pnr TEXT NOT NULL UNIQUE,
-                        user_id INTEGER NOT NULL,
+                    CREATE TABLE IF NOT EXISTS Train_Schedule_Classes (
+                        schedule_class_id INTEGER PRIMARY KEY AUTOINCREMENT,
                         schedule_id INTEGER NOT NULL,
-                        booking_date TEXT NOT NULL,
-                        passenger_count INTEGER NOT NULL
-                            CHECK (passenger_count BETWEEN 1 AND 7),
-                        total_fare INTEGER NOT NULL CHECK (total_fare >= 0),
-                        status TEXT NOT NULL DEFAULT 'BOOKED'
-                            CHECK (status IN ('BOOKED', 'CANCELLED')),
+                        class_type TEXT NOT NULL
+                            CHECK (length(trim(class_type)) > 0),
+                        total_seats INTEGER NOT NULL
+                            CHECK (total_seats > 0),
+                        available_seats INTEGER NOT NULL
+                            CHECK (
+                                available_seats >= 0
+                                AND available_seats <= total_seats
+                            ),
+                        fare_per_seat INTEGER NOT NULL
+                            CHECK (fare_per_seat >= 0),
 
-                        UNIQUE (reservation_id, schedule_id),
-
-                        FOREIGN KEY (user_id)
-                            REFERENCES Users(user_id),
+                        UNIQUE (schedule_id, class_type),
+                        UNIQUE (schedule_class_id, schedule_id),
 
                         FOREIGN KEY (schedule_id)
                             REFERENCES Train_Schedules(schedule_id)
                     )
                     """);
 
-            // 5. Reservation_Passengers table
-            // Date of birth is stored instead of age because age changes
-            // over time, whereas date of birth remains constant.
+            // 5. Reservations table
+            // Every reservation must reference the selected
+            // class belonging to its train schedule.
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS Reservations (
+                        reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        pnr TEXT NOT NULL UNIQUE,
+                        user_id INTEGER NOT NULL,
+                        schedule_id INTEGER NOT NULL,
+                        schedule_class_id INTEGER NOT NULL,
+                        booking_date TEXT NOT NULL,
+                        passenger_count INTEGER NOT NULL
+                            CHECK (passenger_count BETWEEN 1 AND 7),
+                        total_fare INTEGER NOT NULL
+                            CHECK (total_fare >= 0),
+                        status TEXT NOT NULL DEFAULT 'BOOKED'
+                            CHECK (status IN ('BOOKED', 'CANCELLED')),
+
+                        UNIQUE (reservation_id, schedule_class_id),
+
+                        FOREIGN KEY (user_id)
+                            REFERENCES Users(user_id),
+
+                        FOREIGN KEY (schedule_id)
+                            REFERENCES Train_Schedules(schedule_id),
+
+                        FOREIGN KEY (schedule_class_id, schedule_id)
+                            REFERENCES Train_Schedule_Classes(
+                                schedule_class_id, schedule_id
+                            )
+                    )
+                    """);
+
+            // 6. Reservation_Passengers table
+            // Each passenger belongs to the class selected
+            // for their reservation.
+            // Seat numbers are unique within a schedule class,
+            // not across all classes.
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Reservation_Passengers (
                         passenger_id INTEGER PRIMARY KEY AUTOINCREMENT,
                         reservation_id INTEGER NOT NULL,
-                        schedule_id INTEGER NOT NULL,
+                        schedule_class_id INTEGER NOT NULL,
                         passenger_name TEXT NOT NULL,
                         date_of_birth TEXT NOT NULL,
                         gender TEXT NOT NULL
                             CHECK (gender IN ('MALE', 'FEMALE', 'OTHER')),
                         seat_number TEXT,
 
-                        UNIQUE (schedule_id, seat_number),
+                        UNIQUE (schedule_class_id, seat_number),
 
-                        FOREIGN KEY (reservation_id, schedule_id)
-                            REFERENCES Reservations(reservation_id, schedule_id)
+                        FOREIGN KEY (reservation_id, schedule_class_id)
+                            REFERENCES Reservations(
+                                reservation_id, schedule_class_id
+                            )
                     )
                     """);
         }

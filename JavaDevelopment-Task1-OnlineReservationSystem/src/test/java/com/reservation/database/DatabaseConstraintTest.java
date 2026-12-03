@@ -17,9 +17,7 @@ class DatabaseConstraintTest {
     @Test
     void shouldRejectDuplicateUserEmail() throws Exception {
 
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-
-            DatabaseSchema.createTables(connection);
+        try (Connection connection = createConnectionWithTestData()) {
 
             String sql = """
                     INSERT INTO Users
@@ -28,13 +26,6 @@ class DatabaseConstraintTest {
                     """;
 
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-
-                statement.setString(1, "Test User");
-                statement.setString(2, "test@example.com");
-                statement.setString(3, "9876543210");
-                statement.setString(4, "sample_hash");
-
-                statement.executeUpdate();
 
                 statement.setString(1, "Another User");
                 statement.setString(2, "test@example.com");
@@ -49,9 +40,7 @@ class DatabaseConstraintTest {
     @Test
     void shouldRejectDuplicateTrainNumber() throws Exception {
 
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-
-            DatabaseSchema.createTables(connection);
+        try (Connection connection = createConnectionWithTestData()) {
 
             String sql = """
                     INSERT INTO Trains
@@ -60,13 +49,6 @@ class DatabaseConstraintTest {
                     """;
 
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-
-                statement.setString(1, "12701");
-                statement.setString(2, "Test Express");
-                statement.setString(3, "Hyderabad");
-                statement.setString(4, "Chennai");
-
-                statement.executeUpdate();
 
                 statement.setString(1, "12701");
                 statement.setString(2, "Another Express");
@@ -79,18 +61,19 @@ class DatabaseConstraintTest {
     }
 
     @Test
-    void shouldRejectZeroTotalSeats() throws Exception {
+    void shouldRejectZeroTotalSeatsForScheduleClass() throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidSchedule(connection, "2026-12-01", 0, 0);
+            assertInvalidScheduleClass(connection, "SL", 0, 0, 1000);
         }
     }
 
     @Test
-    void shouldRejectNegativeAvailableSeats() throws Exception {
+    void shouldRejectNegativeAvailableSeatsForScheduleClass()
+            throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidSchedule(connection, "2026-12-02", 100, -1);
+            assertInvalidScheduleClass(connection, "3A", 100, -1, 2000);
         }
     }
 
@@ -99,7 +82,27 @@ class DatabaseConstraintTest {
             throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidSchedule(connection, "2026-12-03", 100, 101);
+            assertInvalidScheduleClass(connection, "2A", 100, 101, 3000);
+        }
+    }
+
+    @Test
+    void shouldRejectNegativeFareForScheduleClass() throws Exception {
+
+        try (Connection connection = createConnectionWithTestData()) {
+            assertInvalidScheduleClass(connection, "SL", 100, 100, -1);
+        }
+    }
+
+    @Test
+    void shouldRejectDuplicateClassForSameSchedule() throws Exception {
+
+        try (Connection connection = createConnectionWithTestData()) {
+
+            assertThrows(
+                    SQLException.class,
+                    () -> insertScheduleClass(
+                            connection, 1, "SL", 50, 50, 1500));
         }
     }
 
@@ -107,7 +110,7 @@ class DatabaseConstraintTest {
     void shouldRejectPassengerCountBelowOne() throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidReservation(connection, 0, 10000, "BOOKED");
+            assertInvalidReservation(connection, 0, 1000, "BOOKED");
         }
     }
 
@@ -115,7 +118,7 @@ class DatabaseConstraintTest {
     void shouldRejectPassengerCountAboveSeven() throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidReservation(connection, 8, 10000, "BOOKED");
+            assertInvalidReservation(connection, 8, 8000, "BOOKED");
         }
     }
 
@@ -131,7 +134,7 @@ class DatabaseConstraintTest {
     void shouldRejectInvalidReservationStatus() throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
-            assertInvalidReservation(connection, 2, 10000, "PENDING");
+            assertInvalidReservation(connection, 2, 2000, "PENDING");
         }
     }
 
@@ -143,7 +146,11 @@ class DatabaseConstraintTest {
             createValidReservation(connection, 1);
 
             assertInvalidPassenger(
-                    connection, "Test Passenger", null, "MALE", "S1");
+                    connection,
+                    "Test Passenger",
+                    null,
+                    "MALE",
+                    "S1");
         }
     }
 
@@ -155,13 +162,16 @@ class DatabaseConstraintTest {
             createValidReservation(connection, 1);
 
             assertInvalidPassenger(
-                    connection, "Test Passenger",
-                    "2001-05-15", "INVALID", "S1");
+                    connection,
+                    "Test Passenger",
+                    "2001-05-15",
+                    "INVALID",
+                    "S1");
         }
     }
 
     @Test
-    void shouldRejectDuplicateSeatNumberForSameSchedule()
+    void shouldRejectDuplicateSeatNumberWithinSameScheduleClass()
             throws Exception {
 
         try (Connection connection = createConnectionWithTestData()) {
@@ -169,14 +179,59 @@ class DatabaseConstraintTest {
             createValidReservation(connection, 2);
 
             insertPassenger(
-                    connection, "First Passenger",
-                    "2001-05-15", "MALE", "S1");
+                    connection,
+                    "First Passenger",
+                    "2001-05-15",
+                    "MALE",
+                    "S1",
+                    1);
 
             assertThrows(
                     SQLException.class,
                     () -> insertPassenger(
-                            connection, "Second Passenger",
-                            "1998-08-20", "FEMALE", "S1"));
+                            connection,
+                            "Second Passenger",
+                            "1998-08-20",
+                            "FEMALE",
+                            "S1",
+                            1));
+        }
+    }
+
+    @Test
+    void shouldAllowSameSeatNumberInDifferentScheduleClasses()
+            throws Exception {
+
+        try (Connection connection = createConnectionWithTestData()) {
+
+            // Add another class to the same train schedule.
+            insertScheduleClass(
+                    connection, 1, "3A", 50, 50, 2500);
+
+            // Create a reservation in the original class.
+            createValidReservation(connection, 1);
+
+            // Create another reservation in the second class.
+            createReservation(connection, 2, 1, 2500);
+
+            int firstPassengerRows = insertPassenger(
+                    connection,
+                    "Sleeper Passenger",
+                    "2001-05-15",
+                    "MALE",
+                    "S1",
+                    1);
+
+            int secondPassengerRows = insertPassenger(
+                    connection,
+                    "AC Passenger",
+                    "1998-08-20",
+                    "FEMALE",
+                    "S1",
+                    2);
+
+            assertEquals(1, firstPassengerRows);
+            assertEquals(1, secondPassengerRows);
         }
     }
 
@@ -188,14 +243,19 @@ class DatabaseConstraintTest {
             createValidReservation(connection, 1);
 
             int rowsInserted = insertPassenger(
-                    connection, "Test Passenger",
-                    "2001-05-15", "MALE", "S1");
+                    connection,
+                    "Test Passenger",
+                    "2001-05-15",
+                    "MALE",
+                    "S1",
+                    1);
 
             assertEquals(1, rowsInserted);
         }
     }
 
-    // Creates an in-memory database with a test user, train, and schedule.
+    // Creates an in-memory database with a test user, train,
+    // schedule, and one schedule class.
     private Connection createConnectionWithTestData()
             throws SQLException {
 
@@ -203,11 +263,11 @@ class DatabaseConstraintTest {
 
         try {
 
-            DatabaseSchema.createTables(connection);
-
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA foreign_keys = ON");
             }
+
+            DatabaseSchema.createTables(connection);
 
             String userSql = """
                     INSERT INTO Users
@@ -235,55 +295,104 @@ class DatabaseConstraintTest {
             String scheduleSql = """
                     INSERT INTO Train_Schedules
                         (schedule_id, train_id, journey_date,
-                         departure_time, arrival_time, total_seats,
-                         available_seats, fare_per_seat)
+                         departure_time, arrival_time)
                     VALUES
-                        (1, 1, '2026-11-30', '08:00', '12:00',
-                         100, 100, 10000)
+                        (1, 1, '2026-11-30', '08:00', '12:00')
                     """;
 
             try (Statement statement = connection.createStatement()) {
                 statement.executeUpdate(scheduleSql);
             }
 
+            insertScheduleClass(
+                    connection, 1, "SL", 100, 100, 1000);
+
             return connection;
 
-        } catch (SQLException e) {
+        } catch (SQLException exception) {
 
             connection.close();
-            throw e;
+            throw exception;
         }
     }
 
-    // Attempts to insert a schedule with the supplied seat values.
-    private void assertInvalidSchedule(
+    // Inserts a schedule class with the supplied values.
+    private void insertScheduleClass(
             Connection connection,
-            String journeyDate,
+            int scheduleId,
+            String classType,
             int totalSeats,
-            int availableSeats) throws SQLException {
+            int availableSeats,
+            int farePerSeat) throws SQLException {
 
         String sql = """
-                INSERT INTO Train_Schedules
-                    (train_id, journey_date, departure_time, arrival_time,
-                     total_seats, available_seats, fare_per_seat)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO Train_Schedule_Classes
+                    (schedule_id, class_type, total_seats,
+                     available_seats, fare_per_seat)
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setInt(1, 1);
-            statement.setString(2, journeyDate);
-            statement.setString(3, "08:00");
-            statement.setString(4, "12:00");
-            statement.setInt(5, totalSeats);
-            statement.setInt(6, availableSeats);
-            statement.setInt(7, 10000);
+            statement.setInt(1, scheduleId);
+            statement.setString(2, classType);
+            statement.setInt(3, totalSeats);
+            statement.setInt(4, availableSeats);
+            statement.setInt(5, farePerSeat);
 
-            assertThrows(SQLException.class, statement::executeUpdate);
+            statement.executeUpdate();
         }
     }
 
-    // Attempts to insert a reservation with the supplied values.
+    // Attempts to insert a schedule class with invalid values.
+    private void assertInvalidScheduleClass(
+            Connection connection,
+            String classType,
+            int totalSeats,
+            int availableSeats,
+            int farePerSeat) throws SQLException {
+
+        assertThrows(
+                SQLException.class,
+                () -> insertScheduleClass(
+                        connection,
+                        1,
+                        classType,
+                        totalSeats,
+                        availableSeats,
+                        farePerSeat));
+    }
+
+    // Creates a reservation using the specified schedule class.
+    private void createReservation(
+            Connection connection,
+            int scheduleClassId,
+            int passengerCount,
+            int totalFare) throws SQLException {
+
+        String sql = """
+                INSERT INTO Reservations
+                    (pnr, user_id, schedule_id, schedule_class_id,
+                     booking_date, passenger_count, total_fare, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, "PNR" + scheduleClassId + "12345");
+            statement.setInt(2, 1);
+            statement.setInt(3, 1);
+            statement.setInt(4, scheduleClassId);
+            statement.setString(5, "2026-11-19");
+            statement.setInt(6, passengerCount);
+            statement.setInt(7, totalFare);
+            statement.setString(8, "BOOKED");
+
+            statement.executeUpdate();
+        }
+    }
+
+    // Attempts to insert a reservation with invalid values.
     private void assertInvalidReservation(
             Connection connection,
             int passengerCount,
@@ -292,9 +401,9 @@ class DatabaseConstraintTest {
 
         String sql = """
                 INSERT INTO Reservations
-                    (pnr, user_id, schedule_id, booking_date,
-                     passenger_count, total_fare, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (pnr, user_id, schedule_id, schedule_class_id,
+                     booking_date, passenger_count, total_fare, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -302,10 +411,11 @@ class DatabaseConstraintTest {
             statement.setString(1, "PNR123456");
             statement.setInt(2, 1);
             statement.setInt(3, 1);
-            statement.setString(4, "2026-11-19");
-            statement.setInt(5, passengerCount);
-            statement.setInt(6, totalFare);
-            statement.setString(7, status);
+            statement.setInt(4, 1);
+            statement.setString(5, "2026-11-19");
+            statement.setInt(6, passengerCount);
+            statement.setInt(7, totalFare);
+            statement.setString(8, status);
 
             assertThrows(SQLException.class, statement::executeUpdate);
         }
@@ -316,25 +426,11 @@ class DatabaseConstraintTest {
             Connection connection,
             int passengerCount) throws SQLException {
 
-        String sql = """
-                INSERT INTO Reservations
-                    (pnr, user_id, schedule_id, booking_date,
-                     passenger_count, total_fare, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """;
-
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, "PNR123456");
-            statement.setInt(2, 1);
-            statement.setInt(3, 1);
-            statement.setString(4, "2026-11-19");
-            statement.setInt(5, passengerCount);
-            statement.setInt(6, passengerCount * 10000);
-            statement.setString(7, "BOOKED");
-
-            statement.executeUpdate();
-        }
+        createReservation(
+                connection,
+                1,
+                passengerCount,
+                passengerCount * 1000);
     }
 
     // Inserts a passenger and returns the number of inserted rows.
@@ -343,19 +439,20 @@ class DatabaseConstraintTest {
             String passengerName,
             String dateOfBirth,
             String gender,
-            String seatNumber) throws SQLException {
+            String seatNumber,
+            int scheduleClassId) throws SQLException {
 
         String sql = """
                 INSERT INTO Reservation_Passengers
-                    (reservation_id, schedule_id, passenger_name,
+                    (reservation_id, schedule_class_id, passenger_name,
                      date_of_birth, gender, seat_number)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setInt(1, 1);
-            statement.setInt(2, 1);
+            statement.setInt(1, scheduleClassId);
+            statement.setInt(2, scheduleClassId);
             statement.setString(3, passengerName);
             statement.setString(4, dateOfBirth);
             statement.setString(5, gender);
@@ -380,6 +477,7 @@ class DatabaseConstraintTest {
                         passengerName,
                         dateOfBirth,
                         gender,
-                        seatNumber));
+                        seatNumber,
+                        1));
     }
 }

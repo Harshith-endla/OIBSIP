@@ -34,24 +34,31 @@ public class ReservationRepository {
                     "Passenger count does not match passenger details.");
         }
 
+        if (reservation.getScheduleClassId() <= 0) {
+            throw new IllegalArgumentException(
+                    "A valid train schedule class is required.");
+        }
+
         String reservationSql = """
                 INSERT INTO Reservations
-                (pnr, user_id, schedule_id, booking_date,
-                 passenger_count, total_fare, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                (pnr, user_id, schedule_id, schedule_class_id,
+                 booking_date, passenger_count, total_fare, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
+        // schedule_id is not a column in Reservation_Passengers.
         String passengerSql = """
                 INSERT INTO Reservation_Passengers
-                (reservation_id, schedule_id, passenger_name,
-                 date_of_birth, gender, seat_number)
+                (reservation_id, schedule_class_id,
+                 passenger_name, date_of_birth, gender, seat_number)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         String seatUpdateSql = """
-                UPDATE Train_Schedules
+                UPDATE Train_Schedule_Classes
                 SET available_seats = available_seats - ?
-                WHERE schedule_id = ?
+                WHERE schedule_class_id = ?
+                AND schedule_id = ?
                 AND available_seats >= ?
                 """;
 
@@ -61,7 +68,7 @@ public class ReservationRepository {
                     0
                 )
                 FROM Reservation_Passengers
-                WHERE schedule_id = ?
+                WHERE schedule_class_id = ?
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
@@ -70,30 +77,32 @@ public class ReservationRepository {
 
             try {
 
-                // Reserve the required seats only if enough remain.
+                // Reserve seats only if enough seats remain in this class.
                 try (PreparedStatement seatStatement = connection.prepareStatement(seatUpdateSql)) {
 
                     int passengerCount = passengers.size();
 
                     seatStatement.setInt(1, passengerCount);
-                    seatStatement.setInt(2, reservation.getScheduleId());
-                    seatStatement.setInt(3, passengerCount);
+                    seatStatement.setInt(
+                            2, reservation.getScheduleClassId());
+                    seatStatement.setInt(
+                            3, reservation.getScheduleId());
+                    seatStatement.setInt(4, passengerCount);
 
                     if (seatStatement.executeUpdate() != 1) {
                         throw new SQLException(
                                 "Not enough seats are available "
-                                        + "for this booking.");
+                                        + "in the selected class.");
                     }
                 }
 
-                // Find the highest seat number already assigned
-                // to this train schedule.
+                // Find the highest seat number assigned in this class.
                 int lastSeatNumber = 0;
 
                 try (PreparedStatement seatNumberStatement = connection.prepareStatement(lastSeatSql)) {
 
                     seatNumberStatement.setInt(
-                            1, reservation.getScheduleId());
+                            1, reservation.getScheduleClassId());
 
                     try (ResultSet resultSet = seatNumberStatement.executeQuery()) {
 
@@ -119,17 +128,20 @@ public class ReservationRepository {
                     reservationStatement.setInt(
                             3, reservation.getScheduleId());
 
-                    reservationStatement.setString(
-                            4, reservation.getBookingDate());
-
                     reservationStatement.setInt(
-                            5, reservation.getPassengerCount());
-
-                    reservationStatement.setInt(
-                            6, reservation.getTotalFare());
+                            4, reservation.getScheduleClassId());
 
                     reservationStatement.setString(
-                            7, "BOOKED");
+                            5, reservation.getBookingDate());
+
+                    reservationStatement.setInt(
+                            6, reservation.getPassengerCount());
+
+                    reservationStatement.setInt(
+                            7, reservation.getTotalFare());
+
+                    reservationStatement.setString(
+                            8, "BOOKED");
 
                     if (reservationStatement.executeUpdate() != 1) {
                         throw new SQLException(
@@ -147,7 +159,7 @@ public class ReservationRepository {
                     }
                 }
 
-                // Insert all passenger records with unique seat numbers.
+                // Insert passengers with class-specific seat numbers.
                 try (PreparedStatement passengerStatement = connection.prepareStatement(passengerSql)) {
 
                     for (int i = 0; i < passengers.size(); i++) {
@@ -157,7 +169,7 @@ public class ReservationRepository {
                         passengerStatement.setInt(1, reservationId);
 
                         passengerStatement.setInt(
-                                2, reservation.getScheduleId());
+                                2, reservation.getScheduleClassId());
 
                         passengerStatement.setString(
                                 3, passenger.getPassengerName());
@@ -208,6 +220,7 @@ public class ReservationRepository {
                     r.pnr,
                     r.user_id,
                     r.schedule_id,
+                    r.schedule_class_id,
 
                     GROUP_CONCAT(
                         rp.passenger_name, ', '
@@ -217,6 +230,8 @@ public class ReservationRepository {
                     t.train_name,
                     t.source,
                     t.destination,
+
+                    sc.class_type,
 
                     ts.journey_date,
                     ts.departure_time,
@@ -235,12 +250,16 @@ public class ReservationRepository {
                 INNER JOIN Train_Schedules ts
                     ON r.schedule_id = ts.schedule_id
 
+                INNER JOIN Train_Schedule_Classes sc
+                    ON r.schedule_class_id = sc.schedule_class_id
+                    AND r.schedule_id = sc.schedule_id
+
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
 
                 LEFT JOIN Reservation_Passengers rp
                     ON r.reservation_id = rp.reservation_id
-                    AND r.schedule_id = rp.schedule_id
+                    AND r.schedule_class_id = rp.schedule_class_id
 
                 GROUP BY r.reservation_id
 
@@ -260,9 +279,11 @@ public class ReservationRepository {
                         resultSet.getString("pnr"),
                         resultSet.getInt("user_id"),
                         resultSet.getInt("schedule_id"),
+                        resultSet.getInt("schedule_class_id"),
                         resultSet.getString("passenger_name"),
                         resultSet.getString("train_number"),
                         resultSet.getString("train_name"),
+                        resultSet.getString("class_type"),
                         resultSet.getString("source"),
                         resultSet.getString("destination"),
                         resultSet.getString("journey_date"),

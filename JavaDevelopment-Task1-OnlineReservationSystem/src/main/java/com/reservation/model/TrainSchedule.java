@@ -10,9 +10,6 @@ public class TrainSchedule {
     private String journeyDate;
     private String departureTime;
     private String arrivalTime;
-    private int totalSeats;
-    private int availableSeats;
-    private int farePerSeat;
 
     public TrainSchedule(
             int scheduleId,
@@ -21,10 +18,7 @@ public class TrainSchedule {
             String trainName,
             String journeyDate,
             String departureTime,
-            String arrivalTime,
-            int totalSeats,
-            int availableSeats,
-            int farePerSeat) {
+            String arrivalTime) {
 
         this.scheduleId = scheduleId;
         this.trainId = trainId;
@@ -33,9 +27,6 @@ public class TrainSchedule {
         this.journeyDate = journeyDate;
         this.departureTime = departureTime;
         this.arrivalTime = arrivalTime;
-        this.totalSeats = totalSeats;
-        this.availableSeats = availableSeats;
-        this.farePerSeat = farePerSeat;
     }
 
     public int getScheduleId() {
@@ -66,15 +57,11 @@ public class TrainSchedule {
         return arrivalTime;
     }
 
-    public int getTotalSeats() {
-        return totalSeats;
-    }
-
-    public int getAvailableSeats() {
-        return availableSeats;
-    }
-
-    public int getFarePerSeat() {
-        return farePerSeat;
+    // Display readable schedule details in dropdowns.
+    @Override
+    public String toString() {
+        return trainNumber + " - " + trainName
+                + " | " + journeyDate
+                + " | " + departureTime + " - " + arrivalTime;
     }
 }

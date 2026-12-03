@@ -17,16 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DatabaseSchemaTest {
 
     @Test
-    void shouldCreateAllFiveTables() throws Exception {
+    void shouldCreateAllSixTables() throws Exception {
 
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+        try (Connection connection = createConnection()) {
 
-            // Enable foreign keys for this test connection.
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-            }
-
-            // Use the actual production database schema.
             DatabaseSchema.createTables(connection);
 
             Set<String> actualTables = new HashSet<>();
@@ -48,6 +42,7 @@ class DatabaseSchemaTest {
                     "Users",
                     "Trains",
                     "Train_Schedules",
+                    "Train_Schedule_Classes",
                     "Reservations",
                     "Reservation_Passengers");
 
@@ -56,39 +51,73 @@ class DatabaseSchemaTest {
     }
 
     @Test
-    void shouldCreatePassengerTableWithDateOfBirth() throws Exception {
+    void shouldCreateScheduleClassesTableWithRequiredColumns()
+            throws Exception {
 
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+        try (Connection connection = createConnection()) {
 
-            // Enable foreign keys for this test connection.
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-            }
-
-            // Create tables using the current database schema.
             DatabaseSchema.createTables(connection);
 
-            Set<String> actualColumns = new HashSet<>();
+            Set<String> actualColumns = getColumns(connection, "Train_Schedule_Classes");
 
-            try (Statement statement = connection.createStatement();
-                    ResultSet resultSet = statement.executeQuery(
-                            "PRAGMA table_info(Reservation_Passengers)")) {
+            assertTrue(actualColumns.contains("schedule_class_id"));
+            assertTrue(actualColumns.contains("schedule_id"));
+            assertTrue(actualColumns.contains("class_type"));
+            assertTrue(actualColumns.contains("total_seats"));
+            assertTrue(actualColumns.contains("available_seats"));
+            assertTrue(actualColumns.contains("fare_per_seat"));
 
-                while (resultSet.next()) {
-                    actualColumns.add(resultSet.getString("name"));
-                }
-            }
+            assertEquals(6, actualColumns.size());
+        }
+    }
 
-            // Verify the current passenger table structure.
+    @Test
+    void shouldCreateReservationsTableWithScheduleClassReference()
+            throws Exception {
+
+        try (Connection connection = createConnection()) {
+
+            DatabaseSchema.createTables(connection);
+
+            Set<String> actualColumns = getColumns(connection, "Reservations");
+
+            assertTrue(actualColumns.contains("reservation_id"));
+            assertTrue(actualColumns.contains("pnr"));
+            assertTrue(actualColumns.contains("user_id"));
+            assertTrue(actualColumns.contains("schedule_id"));
+            assertTrue(actualColumns.contains("schedule_class_id"));
+            assertTrue(actualColumns.contains("booking_date"));
+            assertTrue(actualColumns.contains("passenger_count"));
+            assertTrue(actualColumns.contains("total_fare"));
+            assertTrue(actualColumns.contains("status"));
+
+            assertEquals(9, actualColumns.size());
+        }
+    }
+
+    @Test
+    void shouldCreatePassengerTableWithDateOfBirthAndScheduleClass()
+            throws Exception {
+
+        try (Connection connection = createConnection()) {
+
+            DatabaseSchema.createTables(connection);
+
+            Set<String> actualColumns = getColumns(connection, "Reservation_Passengers");
+
             assertTrue(actualColumns.contains("date_of_birth"));
             assertFalse(actualColumns.contains("age"));
 
             assertTrue(actualColumns.contains("passenger_id"));
             assertTrue(actualColumns.contains("reservation_id"));
-            assertTrue(actualColumns.contains("schedule_id"));
+            assertTrue(actualColumns.contains("schedule_class_id"));
             assertTrue(actualColumns.contains("passenger_name"));
             assertTrue(actualColumns.contains("gender"));
             assertTrue(actualColumns.contains("seat_number"));
+
+            assertFalse(actualColumns.contains("schedule_id"));
+
+            assertEquals(7, actualColumns.size());
 
             // Verify that foreign-key enforcement is enabled.
             try (Statement statement = connection.createStatement();
@@ -112,23 +141,12 @@ class DatabaseSchemaTest {
     @Test
     void shouldCreateUsersTableWithDefaultUserRole() throws Exception {
 
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+        try (Connection connection = createConnection()) {
 
-            // Create tables using the current database schema.
             DatabaseSchema.createTables(connection);
 
-            Set<String> actualColumns = new HashSet<>();
+            Set<String> actualColumns = getColumns(connection, "Users");
 
-            try (Statement statement = connection.createStatement();
-                    ResultSet resultSet = statement.executeQuery(
-                            "PRAGMA table_info(Users)")) {
-
-                while (resultSet.next()) {
-                    actualColumns.add(resultSet.getString("name"));
-                }
-            }
-
-            // Verify that role is part of the initial Users table schema.
             assertTrue(actualColumns.contains("role"));
 
             // Insert a user without explicitly providing a role.
@@ -183,5 +201,34 @@ class DatabaseSchemaTest {
                 assertEquals(1, resultSet.getInt(1));
             }
         }
+    }
+
+    private Connection createConnection() throws Exception {
+
+        Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:");
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = ON");
+        }
+
+        return connection;
+    }
+
+    private Set<String> getColumns(
+            Connection connection,
+            String tableName) throws Exception {
+
+        Set<String> columns = new HashSet<>();
+
+        try (Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(
+                        "PRAGMA table_info(" + tableName + ")")) {
+
+            while (resultSet.next()) {
+                columns.add(resultSet.getString("name"));
+            }
+        }
+
+        return columns;
     }
 }

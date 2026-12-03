@@ -18,9 +18,8 @@ public class TrainScheduleRepository {
 
         String sql = """
                 INSERT INTO Train_Schedules
-                (train_id, journey_date, departure_time, arrival_time,
-                 total_seats, available_seats, fare_per_seat)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (train_id, journey_date, departure_time, arrival_time)
+                VALUES (?, ?, ?, ?)
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -30,9 +29,6 @@ public class TrainScheduleRepository {
             statement.setString(2, schedule.getJourneyDate());
             statement.setString(3, schedule.getDepartureTime());
             statement.setString(4, schedule.getArrivalTime());
-            statement.setInt(5, schedule.getTotalSeats());
-            statement.setInt(6, schedule.getTotalSeats());
-            statement.setInt(7, schedule.getFarePerSeat());
 
             return statement.executeUpdate() == 1;
         }
@@ -50,9 +46,6 @@ public class TrainScheduleRepository {
                     ts.journey_date,
                     ts.departure_time,
                     ts.arrival_time,
-                    ts.total_seats,
-                    ts.available_seats,
-                    ts.fare_per_seat,
                     t.train_number,
                     t.train_name
                 FROM Train_Schedules ts
@@ -73,7 +66,7 @@ public class TrainScheduleRepository {
         return schedules;
     }
 
-    // Retrieve future train schedules that have available seats for booking.
+    // Retrieve future schedules that have at least one available class.
     public List<TrainSchedule> getAvailableSchedulesForBooking()
             throws SQLException {
 
@@ -86,16 +79,18 @@ public class TrainScheduleRepository {
                     ts.journey_date,
                     ts.departure_time,
                     ts.arrival_time,
-                    ts.total_seats,
-                    ts.available_seats,
-                    ts.fare_per_seat,
                     t.train_number,
                     t.train_name
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
                 WHERE ts.journey_date >= date('now', 'localtime')
-                  AND ts.available_seats > 0
+                  AND EXISTS (
+                      SELECT 1
+                      FROM Train_Schedule_Classes tsc
+                      WHERE tsc.schedule_id = ts.schedule_id
+                        AND tsc.available_seats > 0
+                  )
                 ORDER BY ts.journey_date, ts.departure_time
                 """;
 
@@ -121,9 +116,6 @@ public class TrainScheduleRepository {
                     ts.journey_date,
                     ts.departure_time,
                     ts.arrival_time,
-                    ts.total_seats,
-                    ts.available_seats,
-                    ts.fare_per_seat,
                     t.train_number,
                     t.train_name
                 FROM Train_Schedules ts
@@ -156,10 +148,7 @@ public class TrainScheduleRepository {
                 SET train_id = ?,
                     journey_date = ?,
                     departure_time = ?,
-                    arrival_time = ?,
-                    total_seats = ?,
-                    available_seats = ?,
-                    fare_per_seat = ?
+                    arrival_time = ?
                 WHERE schedule_id = ?
                 """;
 
@@ -170,13 +159,7 @@ public class TrainScheduleRepository {
             statement.setString(2, schedule.getJourneyDate());
             statement.setString(3, schedule.getDepartureTime());
             statement.setString(4, schedule.getArrivalTime());
-            statement.setInt(5, schedule.getTotalSeats());
-
-            // Preserve the current available-seat count.
-            statement.setInt(6, schedule.getAvailableSeats());
-
-            statement.setInt(7, schedule.getFarePerSeat());
-            statement.setInt(8, schedule.getScheduleId());
+            statement.setInt(5, schedule.getScheduleId());
 
             return statement.executeUpdate() == 1;
         }
@@ -200,7 +183,8 @@ public class TrainScheduleRepository {
     }
 
     // Convert a database row into a TrainSchedule object.
-    private TrainSchedule mapSchedule(ResultSet resultSet) throws SQLException {
+    private TrainSchedule mapSchedule(ResultSet resultSet)
+            throws SQLException {
 
         return new TrainSchedule(
                 resultSet.getInt("schedule_id"),
@@ -209,9 +193,6 @@ public class TrainScheduleRepository {
                 resultSet.getString("train_name"),
                 resultSet.getString("journey_date"),
                 resultSet.getString("departure_time"),
-                resultSet.getString("arrival_time"),
-                resultSet.getInt("total_seats"),
-                resultSet.getInt("available_seats"),
-                resultSet.getInt("fare_per_seat"));
+                resultSet.getString("arrival_time"));
     }
 }
