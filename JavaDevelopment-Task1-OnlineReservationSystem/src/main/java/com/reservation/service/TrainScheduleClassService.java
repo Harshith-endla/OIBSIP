@@ -1,4 +1,3 @@
-
 package com.reservation.service;
 
 import com.reservation.model.TrainSchedule;
@@ -9,223 +8,247 @@ import com.reservation.util.ValidationUtil;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class TrainScheduleClassService {
 
-    private final TrainScheduleClassRepository classRepository;
-    private final TrainScheduleRepository scheduleRepository;
+        private static final Set<String> SUPPORTED_CLASS_TYPES = Set.of(
+                        "1A", "2A", "3A", "3E",
+                        "SL", "CC", "EC", "2S",
+                        "FC", "EA", "EV", "VS");
 
-    public TrainScheduleClassService() {
-        this(
-                new TrainScheduleClassRepository(),
-                new TrainScheduleRepository());
-    }
+        private final TrainScheduleClassRepository classRepository;
+        private final TrainScheduleRepository scheduleRepository;
 
-    public TrainScheduleClassService(
-            TrainScheduleClassRepository classRepository,
-            TrainScheduleRepository scheduleRepository) {
-
-        if (classRepository == null) {
-            throw new IllegalArgumentException(
-                    "Schedule class repository cannot be null.");
+        public TrainScheduleClassService() {
+                this(
+                                new TrainScheduleClassRepository(),
+                                new TrainScheduleRepository());
         }
 
-        if (scheduleRepository == null) {
-            throw new IllegalArgumentException(
-                    "Schedule repository cannot be null.");
+        public TrainScheduleClassService(
+                        TrainScheduleClassRepository classRepository,
+                        TrainScheduleRepository scheduleRepository) {
+
+                if (classRepository == null) {
+                        throw new IllegalArgumentException(
+                                        "Schedule class repository cannot be null.");
+                }
+
+                if (scheduleRepository == null) {
+                        throw new IllegalArgumentException(
+                                        "Schedule repository cannot be null.");
+                }
+
+                this.classRepository = classRepository;
+                this.scheduleRepository = scheduleRepository;
         }
 
-        this.classRepository = classRepository;
-        this.scheduleRepository = scheduleRepository;
-    }
+        // Add a class to an existing train schedule.
+        public boolean addScheduleClass(
+                        int scheduleId,
+                        String classType,
+                        int totalSeats,
+                        double farePerSeat) throws SQLException {
 
-    // Add a class to an existing train schedule.
-    public boolean addScheduleClass(
-            int scheduleId,
-            String classType,
-            int totalSeats,
-            double farePerSeat) throws SQLException {
+                String normalizedClassType = normalizeClassType(classType);
 
-        validateClassDetails(
-                scheduleId,
-                classType,
-                totalSeats,
-                totalSeats,
-                farePerSeat);
+                validateClassDetails(
+                                scheduleId,
+                                normalizedClassType,
+                                totalSeats,
+                                totalSeats,
+                                farePerSeat);
 
-        TrainSchedule schedule = scheduleRepository.getScheduleById(scheduleId);
+                TrainSchedule schedule = scheduleRepository.getScheduleById(scheduleId);
 
-        if (schedule == null) {
-            throw new IllegalArgumentException(
-                    "Selected train schedule does not exist.");
+                if (schedule == null) {
+                        throw new IllegalArgumentException(
+                                        "Selected train schedule does not exist.");
+                }
+
+                if (classRepository.existsByScheduleIdAndClassType(
+                                scheduleId,
+                                normalizedClassType)) {
+
+                        throw new IllegalArgumentException(
+                                        "This class already exists for the selected schedule.");
+                }
+
+                TrainScheduleClass scheduleClass = new TrainScheduleClass(
+                                0,
+                                scheduleId,
+                                normalizedClassType,
+                                totalSeats,
+                                totalSeats,
+                                farePerSeat);
+
+                return classRepository.addScheduleClass(scheduleClass);
         }
 
-        String normalizedClassType = classType.trim().toUpperCase();
+        // Retrieve all classes belonging to a schedule.
+        public List<TrainScheduleClass> getClassesByScheduleId(int scheduleId)
+                        throws SQLException {
 
-        if (classRepository.existsByScheduleIdAndClassType(
-                scheduleId,
-                normalizedClassType)) {
+                if (scheduleId <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Invalid schedule ID.");
+                }
 
-            throw new IllegalArgumentException(
-                    "This class already exists for the selected schedule.");
+                TrainSchedule schedule = scheduleRepository.getScheduleById(scheduleId);
+
+                if (schedule == null) {
+                        throw new IllegalArgumentException(
+                                        "Train schedule does not exist.");
+                }
+
+                return classRepository.getClassesByScheduleId(scheduleId);
         }
 
-        TrainScheduleClass scheduleClass = new TrainScheduleClass(
-                0,
-                scheduleId,
-                normalizedClassType,
-                totalSeats,
-                totalSeats,
-                farePerSeat);
+        // Retrieve a schedule class by its ID.
+        public TrainScheduleClass getScheduleClassById(int scheduleClassId)
+                        throws SQLException {
 
-        return classRepository.addScheduleClass(scheduleClass);
-    }
+                if (scheduleClassId <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Invalid schedule class ID.");
+                }
 
-    // Retrieve all classes belonging to a schedule.
-    public List<TrainScheduleClass> getClassesByScheduleId(int scheduleId)
-            throws SQLException {
-
-        if (scheduleId <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid schedule ID.");
+                return classRepository.getScheduleClassById(scheduleClassId);
         }
 
-        TrainSchedule schedule = scheduleRepository.getScheduleById(scheduleId);
+        // Update class details.
+        public boolean updateScheduleClass(
+                        int scheduleClassId,
+                        String classType,
+                        int totalSeats,
+                        double farePerSeat) throws SQLException {
 
-        if (schedule == null) {
-            throw new IllegalArgumentException(
-                    "Train schedule does not exist.");
+                if (scheduleClassId <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Invalid schedule class ID.");
+                }
+
+                String normalizedClassType = normalizeClassType(classType);
+
+                TrainScheduleClass existingClass = classRepository.getScheduleClassById(scheduleClassId);
+
+                if (existingClass == null) {
+                        throw new IllegalArgumentException(
+                                        "Schedule class does not exist.");
+                }
+
+                int bookedSeats = existingClass.getTotalSeats()
+                                - existingClass.getAvailableSeats();
+
+                if (totalSeats < bookedSeats) {
+                        throw new IllegalArgumentException(
+                                        "Total seats cannot be less than the number of booked seats.");
+                }
+
+                int availableSeats = totalSeats - bookedSeats;
+
+                validateClassDetails(
+                                existingClass.getScheduleId(),
+                                normalizedClassType,
+                                totalSeats,
+                                availableSeats,
+                                farePerSeat);
+
+                if (!existingClass.getClassType().equalsIgnoreCase(normalizedClassType)
+                                && classRepository.existsByScheduleIdAndClassType(
+                                                existingClass.getScheduleId(),
+                                                normalizedClassType)) {
+
+                        throw new IllegalArgumentException(
+                                        "This class already exists for the selected schedule.");
+                }
+
+                TrainScheduleClass updatedClass = new TrainScheduleClass(
+                                scheduleClassId,
+                                existingClass.getScheduleId(),
+                                normalizedClassType,
+                                totalSeats,
+                                availableSeats,
+                                farePerSeat);
+
+                return classRepository.updateScheduleClass(updatedClass);
         }
 
-        return classRepository.getClassesByScheduleId(scheduleId);
-    }
+        // Delete a schedule class.
+        public boolean deleteScheduleClass(int scheduleClassId)
+                        throws SQLException {
 
-    // Retrieve a schedule class by its ID.
-    public TrainScheduleClass getScheduleClassById(int scheduleClassId)
-            throws SQLException {
+                if (scheduleClassId <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Invalid schedule class ID.");
+                }
 
-        if (scheduleClassId <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid schedule class ID.");
+                TrainScheduleClass scheduleClass = classRepository.getScheduleClassById(scheduleClassId);
+
+                if (scheduleClass == null) {
+                        throw new IllegalArgumentException(
+                                        "Schedule class does not exist.");
+                }
+
+                if (scheduleClass.getAvailableSeats() != scheduleClass.getTotalSeats()) {
+                        throw new IllegalArgumentException(
+                                        "Cannot delete a class that has existing bookings.");
+                }
+
+                return classRepository.deleteScheduleClass(scheduleClassId);
         }
 
-        return classRepository.getScheduleClassById(scheduleClassId);
-    }
+        // Normalize and validate the class code.
+        private String normalizeClassType(String classType) {
 
-    // Update class details.
-    public boolean updateScheduleClass(
-            int scheduleClassId,
-            String classType,
-            int totalSeats,
-            double farePerSeat) throws SQLException {
+                if (ValidationUtil.isBlank(classType)) {
+                        throw new IllegalArgumentException(
+                                        "Class type is required.");
+                }
 
-        if (scheduleClassId <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid schedule class ID.");
+                String normalizedClassType = classType.trim().toUpperCase(Locale.ROOT);
+
+                if (!SUPPORTED_CLASS_TYPES.contains(normalizedClassType)) {
+                        throw new IllegalArgumentException(
+                                        "Unsupported class type. Please select a valid Indian Railways class code.");
+                }
+
+                return normalizedClassType;
         }
 
-        TrainScheduleClass existingClass = classRepository.getScheduleClassById(scheduleClassId);
+        // Validate schedule class information.
+        private void validateClassDetails(
+                        int scheduleId,
+                        String classType,
+                        int totalSeats,
+                        int availableSeats,
+                        double farePerSeat) {
 
-        if (existingClass == null) {
-            throw new IllegalArgumentException(
-                    "Schedule class does not exist.");
+                if (scheduleId <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Please select a valid train schedule.");
+                }
+
+                if (!SUPPORTED_CLASS_TYPES.contains(classType)) {
+                        throw new IllegalArgumentException(
+                                        "Unsupported train class type.");
+                }
+
+                if (totalSeats <= 0) {
+                        throw new IllegalArgumentException(
+                                        "Total seats must be greater than zero.");
+                }
+
+                if (availableSeats < 0 || availableSeats > totalSeats) {
+                        throw new IllegalArgumentException(
+                                        "Available seats must be between zero and total seats.");
+                }
+
+                if (!Double.isFinite(farePerSeat) || farePerSeat < 0) {
+                        throw new IllegalArgumentException(
+                                        "Fare must be a valid non-negative amount.");
+                }
         }
-
-        int bookedSeats = existingClass.getTotalSeats()
-                - existingClass.getAvailableSeats();
-
-        if (totalSeats < bookedSeats) {
-            throw new IllegalArgumentException(
-                    "Total seats cannot be less than the number of booked seats.");
-        }
-
-        int availableSeats = totalSeats - bookedSeats;
-
-        validateClassDetails(
-                existingClass.getScheduleId(),
-                classType,
-                totalSeats,
-                availableSeats,
-                farePerSeat);
-
-        String normalizedClassType = classType.trim().toUpperCase();
-
-        if (!existingClass.getClassType().equalsIgnoreCase(normalizedClassType)
-                && classRepository.existsByScheduleIdAndClassType(
-                        existingClass.getScheduleId(),
-                        normalizedClassType)) {
-
-            throw new IllegalArgumentException(
-                    "This class already exists for the selected schedule.");
-        }
-
-        TrainScheduleClass updatedClass = new TrainScheduleClass(
-                scheduleClassId,
-                existingClass.getScheduleId(),
-                normalizedClassType,
-                totalSeats,
-                availableSeats,
-                farePerSeat);
-
-        return classRepository.updateScheduleClass(updatedClass);
-    }
-
-    // Delete a schedule class.
-    public boolean deleteScheduleClass(int scheduleClassId)
-            throws SQLException {
-
-        if (scheduleClassId <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid schedule class ID.");
-        }
-
-        TrainScheduleClass scheduleClass = classRepository.getScheduleClassById(scheduleClassId);
-
-        if (scheduleClass == null) {
-            throw new IllegalArgumentException(
-                    "Schedule class does not exist.");
-        }
-
-        if (scheduleClass.getAvailableSeats() != scheduleClass.getTotalSeats()) {
-
-            throw new IllegalArgumentException(
-                    "Cannot delete a class that has existing bookings.");
-        }
-
-        return classRepository.deleteScheduleClass(scheduleClassId);
-    }
-
-    // Validate schedule class information.
-    private void validateClassDetails(
-            int scheduleId,
-            String classType,
-            int totalSeats,
-            int availableSeats,
-            double farePerSeat) {
-
-        if (scheduleId <= 0) {
-            throw new IllegalArgumentException(
-                    "Please select a valid train schedule.");
-        }
-
-        if (ValidationUtil.isBlank(classType)) {
-            throw new IllegalArgumentException(
-                    "Class type is required.");
-        }
-
-        if (totalSeats <= 0) {
-            throw new IllegalArgumentException(
-                    "Total seats must be greater than zero.");
-        }
-
-        if (availableSeats < 0 || availableSeats > totalSeats) {
-            throw new IllegalArgumentException(
-                    "Available seats must be between zero and total seats.");
-        }
-
-        if (!Double.isFinite(farePerSeat) || farePerSeat < 0) {
-            throw new IllegalArgumentException(
-                    "Fare must be a valid non-negative amount.");
-        }
-    }
 }

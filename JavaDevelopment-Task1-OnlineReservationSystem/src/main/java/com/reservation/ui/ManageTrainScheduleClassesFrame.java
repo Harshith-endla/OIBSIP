@@ -1,4 +1,3 @@
-
 package com.reservation.ui;
 
 import com.reservation.model.TrainSchedule;
@@ -16,6 +15,12 @@ import java.sql.SQLException;
 import java.util.List;
 
 public class ManageTrainScheduleClassesFrame extends JFrame {
+
+    private static final String[] SUPPORTED_CLASS_TYPES = {
+            "1A", "2A", "3A", "3E",
+            "SL", "CC", "EC", "2S",
+            "FC", "EA", "EV", "VS"
+    };
 
     private final User user;
     private final TrainScheduleService scheduleService;
@@ -221,12 +226,13 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
             return;
         }
 
-        JTextField classTypeField = new JTextField();
+        JComboBox<String> classTypeComboBox = new JComboBox<>(SUPPORTED_CLASS_TYPES);
+
         JTextField totalSeatsField = new JTextField();
         JTextField fareField = new JTextField();
 
         JPanel formPanel = createClassForm(
-                classTypeField,
+                classTypeComboBox,
                 totalSeatsField,
                 fareField);
 
@@ -249,9 +255,11 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
             double fare = Double.parseDouble(
                     fareField.getText().trim());
 
+            String classType = (String) classTypeComboBox.getSelectedItem();
+
             boolean added = classService.addScheduleClass(
                     selectedSchedule.getScheduleId(),
-                    classTypeField.getText(),
+                    classType,
                     totalSeats,
                     fare);
 
@@ -264,6 +272,10 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
                         JOptionPane.INFORMATION_MESSAGE);
 
                 loadScheduleClasses();
+
+            } else {
+
+                showWarning("Schedule class could not be added.");
             }
 
         } catch (NumberFormatException e) {
@@ -303,7 +315,10 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
                 return;
             }
 
-            JTextField classTypeField = new JTextField(existingClass.getClassType());
+            JComboBox<String> classTypeComboBox = new JComboBox<>(SUPPORTED_CLASS_TYPES);
+
+            classTypeComboBox.setSelectedItem(
+                    existingClass.getClassType());
 
             JTextField totalSeatsField = new JTextField(
                     String.valueOf(existingClass.getTotalSeats()));
@@ -312,7 +327,7 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
                     String.valueOf(existingClass.getFarePerSeat()));
 
             JPanel formPanel = createClassForm(
-                    classTypeField,
+                    classTypeComboBox,
                     totalSeatsField,
                     fareField);
 
@@ -333,9 +348,11 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
             double fare = Double.parseDouble(
                     fareField.getText().trim());
 
+            String classType = (String) classTypeComboBox.getSelectedItem();
+
             boolean updated = classService.updateScheduleClass(
                     scheduleClassId,
-                    classTypeField.getText(),
+                    classType,
                     totalSeats,
                     fare);
 
@@ -434,15 +451,15 @@ public class ManageTrainScheduleClassesFrame extends JFrame {
 
     // Build the class input form.
     private JPanel createClassForm(
-            JTextField classTypeField,
+            JComboBox<String> classTypeComboBox,
             JTextField totalSeatsField,
             JTextField fareField) {
 
         JPanel formPanel = new JPanel(
                 new GridLayout(0, 2, 10, 10));
 
-        formPanel.add(new JLabel("Class Type (SL, 3A, 2A, CC):"));
-        formPanel.add(classTypeField);
+        formPanel.add(new JLabel("Train Class:"));
+        formPanel.add(classTypeComboBox);
 
         formPanel.add(new JLabel("Total Seats:"));
         formPanel.add(totalSeatsField);
