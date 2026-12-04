@@ -84,14 +84,16 @@ class DatabaseSchemaTest {
             assertTrue(actualColumns.contains("reservation_id"));
             assertTrue(actualColumns.contains("pnr"));
             assertTrue(actualColumns.contains("user_id"));
-            assertTrue(actualColumns.contains("schedule_id"));
             assertTrue(actualColumns.contains("schedule_class_id"));
             assertTrue(actualColumns.contains("booking_date"));
             assertTrue(actualColumns.contains("passenger_count"));
             assertTrue(actualColumns.contains("total_fare"));
             assertTrue(actualColumns.contains("status"));
 
-            assertEquals(9, actualColumns.size());
+            // Schedule ID is derived through Train_Schedule_Classes.
+            assertFalse(actualColumns.contains("schedule_id"));
+
+            assertEquals(8, actualColumns.size());
         }
     }
 

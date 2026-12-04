@@ -11,8 +11,8 @@ import java.util.Locale;
 
 public class DatabaseSchema {
 
-    private static final String CLASS_TYPE_CHECK = "'1A', '2A', '3A', '3E', 'SL', 'CC', " +
-            "'EC', '2S', 'FC', 'EA', 'EV', 'VS'";
+    private static final String CLASS_TYPE_CHECK = "'1A', '2A', '3A', '3E', 'SL', 'CC', "
+            + "'EC', '2S', 'FC', 'EA', 'EV', 'VS'";
 
     // Creates tables using the application's database connection.
     public static void createTables() throws SQLException {
@@ -28,7 +28,6 @@ public class DatabaseSchema {
 
         try (Statement statement = connection.createStatement()) {
 
-            // 1. Users table
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Users (
                         user_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +40,6 @@ public class DatabaseSchema {
                     )
                     """);
 
-            // 2. Trains table
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Trains (
                         train_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,7 +51,6 @@ public class DatabaseSchema {
                     )
                     """);
 
-            // 3. Train_Schedules table
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Train_Schedules (
                         schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,26 +66,20 @@ public class DatabaseSchema {
                     )
                     """);
 
-            // 4. Train_Schedule_Classes table
-            // Only supported Indian Railways class codes are allowed.
-            statement.execute(createTrainScheduleClassesTable(
-                    "Train_Schedule_Classes"));
-
+            statement.execute(
+                    createTrainScheduleClassesTable(
+                            "Train_Schedule_Classes"));
         }
 
-        // Add the CHECK constraint to databases created with the
-        // previous version of the Train_Schedule_Classes table.
         migrateClassTypeConstraint(connection);
 
         try (Statement statement = connection.createStatement()) {
 
-            // 5. Reservations table
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Reservations (
                         reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
                         pnr TEXT NOT NULL UNIQUE,
                         user_id INTEGER NOT NULL,
-                        schedule_id INTEGER NOT NULL,
                         schedule_class_id INTEGER NOT NULL,
                         booking_date TEXT NOT NULL,
                         passenger_count INTEGER NOT NULL
@@ -103,17 +94,13 @@ public class DatabaseSchema {
                         FOREIGN KEY (user_id)
                             REFERENCES Users(user_id),
 
-                        FOREIGN KEY (schedule_id)
-                            REFERENCES Train_Schedules(schedule_id),
-
-                        FOREIGN KEY (schedule_class_id, schedule_id)
+                        FOREIGN KEY (schedule_class_id)
                             REFERENCES Train_Schedule_Classes(
-                                schedule_class_id, schedule_id
+                                schedule_class_id
                             )
                     )
                     """);
 
-            // 6. Reservation_Passengers table
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS Reservation_Passengers (
                         passenger_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -134,6 +121,9 @@ public class DatabaseSchema {
                     )
                     """);
         }
+
+        // Removes the redundant schedule_id from older Reservations tables.
+        migrateReservationScheduleId(connection);
     }
 
     // Returns the CREATE TABLE statement for the class table.
@@ -183,8 +173,6 @@ public class DatabaseSchema {
         boolean transactionStarted = false;
 
         try {
-            // SQLite requires foreign keys to be disabled before
-            // starting the table-rebuild transaction.
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA foreign_keys = OFF");
             }
@@ -192,14 +180,12 @@ public class DatabaseSchema {
             connection.setAutoCommit(false);
             transactionStarted = true;
 
-            // Create a replacement table with the new CHECK constraint.
             try (Statement statement = connection.createStatement()) {
 
                 statement.execute(
                         createTrainScheduleClassesTable(
                                 "Train_Schedule_Classes_new"));
 
-                // Preserve every existing class record and its ID.
                 statement.execute("""
                         INSERT INTO Train_Schedule_Classes_new (
                             schedule_class_id,
@@ -219,7 +205,6 @@ public class DatabaseSchema {
                         FROM Train_Schedule_Classes
                         """);
 
-                // Replace the old table without changing its name.
                 statement.execute(
                         "DROP TABLE Train_Schedule_Classes");
 
@@ -229,9 +214,7 @@ public class DatabaseSchema {
                         """);
             }
 
-            // Verify that existing foreign-key relationships remain valid.
             verifyForeignKeys(connection);
-
             connection.commit();
 
         } catch (SQLException exception) {
@@ -286,7 +269,7 @@ public class DatabaseSchema {
         }
     }
 
-    // Stops the migration if existing records contain unsupported codes.
+    // Stops migration if existing records contain unsupported codes.
     private static void validateExistingClassTypes(Connection connection)
             throws SQLException {
 
@@ -315,7 +298,260 @@ public class DatabaseSchema {
         }
     }
 
-    // Checks all foreign-key relationships after the table rebuild.
+    // Migrates Reservations by removing its redundant schedule_id column.
+    private static void migrateReservationScheduleId(Connection connection)
+            throws SQLException {
+
+        if (!hasColumn(connection, "Reservations", "schedule_id")) {
+            return;
+        }
+
+        if (!connection.getAutoCommit()) {
+            throw new SQLException(
+                    "Cannot migrate Reservations because the "
+                            + "database connection is already inside a transaction.");
+        }
+
+        // Handle databases created before schedule_class_id was introduced.
+        if (!hasColumn(connection, "Reservations", "schedule_class_id")) {
+
+            if (getRowCount(connection, "Reservations") > 0
+                    || getRowCount(connection, "Reservation_Passengers") > 0) {
+
+                throw new SQLException(
+                        "Cannot automatically migrate the older Reservations "
+                                + "schema because reservation or passenger records "
+                                + "already exist. Back up the database and review "
+                                + "the existing records before migrating.");
+            }
+
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE Reservation_Passengers");
+                statement.execute("DROP TABLE Reservations");
+            }
+
+            createCurrentReservationTables(connection);
+            return;
+        }
+
+        validateReservationScheduleReferences(connection);
+
+        boolean transactionStarted = false;
+
+        try {
+            // SQLite requires foreign keys to be disabled before
+            // beginning a table-rebuild transaction.
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = OFF");
+            }
+
+            connection.setAutoCommit(false);
+            transactionStarted = true;
+
+            try (Statement statement = connection.createStatement()) {
+
+                statement.execute("""
+                        CREATE TABLE Reservations_new (
+                            reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            pnr TEXT NOT NULL UNIQUE,
+                            user_id INTEGER NOT NULL,
+                            schedule_class_id INTEGER NOT NULL,
+                            booking_date TEXT NOT NULL,
+                            passenger_count INTEGER NOT NULL
+                                CHECK (passenger_count BETWEEN 1 AND 7),
+                            total_fare INTEGER NOT NULL
+                                CHECK (total_fare >= 0),
+                            status TEXT NOT NULL DEFAULT 'BOOKED'
+                                CHECK (status IN ('BOOKED', 'CANCELLED')),
+
+                            UNIQUE (reservation_id, schedule_class_id),
+
+                            FOREIGN KEY (user_id)
+                                REFERENCES Users(user_id),
+
+                            FOREIGN KEY (schedule_class_id)
+                                REFERENCES Train_Schedule_Classes(
+                                    schedule_class_id
+                                )
+                        )
+                        """);
+
+                statement.execute("""
+                        INSERT INTO Reservations_new (
+                            reservation_id,
+                            pnr,
+                            user_id,
+                            schedule_class_id,
+                            booking_date,
+                            passenger_count,
+                            total_fare,
+                            status
+                        )
+                        SELECT
+                            reservation_id,
+                            pnr,
+                            user_id,
+                            schedule_class_id,
+                            booking_date,
+                            passenger_count,
+                            total_fare,
+                            status
+                        FROM Reservations
+                        """);
+
+                statement.execute("DROP TABLE Reservations");
+
+                statement.execute("""
+                        ALTER TABLE Reservations_new
+                        RENAME TO Reservations
+                        """);
+            }
+
+            verifyForeignKeys(connection);
+            connection.commit();
+
+        } catch (SQLException exception) {
+
+            if (transactionStarted) {
+                connection.rollback();
+            }
+
+            throw exception;
+
+        } finally {
+
+            if (transactionStarted) {
+                connection.setAutoCommit(true);
+            }
+
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
+        }
+    }
+
+    // Creates the current reservation tables after an empty legacy schema
+    // is removed.
+    private static void createCurrentReservationTables(Connection connection)
+            throws SQLException {
+
+        try (Statement statement = connection.createStatement()) {
+
+            statement.execute("""
+                    CREATE TABLE Reservations (
+                        reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        pnr TEXT NOT NULL UNIQUE,
+                        user_id INTEGER NOT NULL,
+                        schedule_class_id INTEGER NOT NULL,
+                        booking_date TEXT NOT NULL,
+                        passenger_count INTEGER NOT NULL
+                            CHECK (passenger_count BETWEEN 1 AND 7),
+                        total_fare INTEGER NOT NULL
+                            CHECK (total_fare >= 0),
+                        status TEXT NOT NULL DEFAULT 'BOOKED'
+                            CHECK (status IN ('BOOKED', 'CANCELLED')),
+
+                        UNIQUE (reservation_id, schedule_class_id),
+
+                        FOREIGN KEY (user_id)
+                            REFERENCES Users(user_id),
+
+                        FOREIGN KEY (schedule_class_id)
+                            REFERENCES Train_Schedule_Classes(
+                                schedule_class_id
+                            )
+                    )
+                    """);
+
+            statement.execute("""
+                    CREATE TABLE Reservation_Passengers (
+                        passenger_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        reservation_id INTEGER NOT NULL,
+                        schedule_class_id INTEGER NOT NULL,
+                        passenger_name TEXT NOT NULL,
+                        date_of_birth TEXT NOT NULL,
+                        gender TEXT NOT NULL
+                            CHECK (gender IN ('MALE', 'FEMALE', 'OTHER')),
+                        seat_number TEXT,
+
+                        UNIQUE (schedule_class_id, seat_number),
+
+                        FOREIGN KEY (reservation_id, schedule_class_id)
+                            REFERENCES Reservations(
+                                reservation_id, schedule_class_id
+                            )
+                    )
+                    """);
+        }
+    }
+
+    // Returns the number of records in a known application table.
+    private static int getRowCount(Connection connection, String tableName)
+            throws SQLException {
+
+        String sql = "SELECT COUNT(*) FROM " + tableName;
+
+        try (Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+
+            return resultSet.next() ? resultSet.getInt(1) : 0;
+        }
+    }
+
+    // Confirms that the old schedule ID matches the selected class.
+    private static void validateReservationScheduleReferences(
+            Connection connection) throws SQLException {
+
+        String sql = """
+                SELECT r.reservation_id
+                FROM Reservations r
+                LEFT JOIN Train_Schedule_Classes sc
+                    ON r.schedule_class_id = sc.schedule_class_id
+                WHERE sc.schedule_class_id IS NULL
+                   OR r.schedule_id <> sc.schedule_id
+                """;
+
+        List<Integer> invalidReservations = new ArrayList<>();
+
+        try (Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(sql)) {
+
+            while (resultSet.next()) {
+                invalidReservations.add(
+                        resultSet.getInt("reservation_id"));
+            }
+        }
+
+        if (!invalidReservations.isEmpty()) {
+            throw new SQLException(
+                    "Cannot remove Reservations.schedule_id because "
+                            + "these reservations have invalid schedule/class "
+                            + "relationships: " + invalidReservations);
+        }
+    }
+
+    // Checks whether a table contains a specified column.
+    private static boolean hasColumn(
+            Connection connection,
+            String tableName,
+            String columnName) throws SQLException {
+
+        try (Statement statement = connection.createStatement();
+                ResultSet resultSet = statement.executeQuery(
+                        "PRAGMA table_info(" + tableName + ")")) {
+
+            while (resultSet.next()) {
+                if (columnName.equalsIgnoreCase(
+                        resultSet.getString("name"))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Checks all foreign-key relationships after a migration.
     private static void verifyForeignKeys(Connection connection)
             throws SQLException {
 
@@ -325,9 +561,8 @@ public class DatabaseSchema {
 
             if (resultSet.next()) {
                 throw new SQLException(
-                        "Foreign-key validation failed after migrating "
-                                + "Train_Schedule_Classes. Table: "
-                                + resultSet.getString("table")
+                        "Foreign-key validation failed after migration. "
+                                + "Table: " + resultSet.getString("table")
                                 + ", row ID: "
                                 + resultSet.getString("rowid"));
             }

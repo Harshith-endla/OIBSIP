@@ -372,21 +372,20 @@ class DatabaseConstraintTest {
 
         String sql = """
                 INSERT INTO Reservations
-                    (pnr, user_id, schedule_id, schedule_class_id,
+                    (pnr, user_id, schedule_class_id,
                      booking_date, passenger_count, total_fare, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, "PNR" + scheduleClassId + "12345");
             statement.setInt(2, 1);
-            statement.setInt(3, 1);
-            statement.setInt(4, scheduleClassId);
-            statement.setString(5, "2026-11-19");
-            statement.setInt(6, passengerCount);
-            statement.setInt(7, totalFare);
-            statement.setString(8, "BOOKED");
+            statement.setInt(3, scheduleClassId);
+            statement.setString(4, "2026-11-19");
+            statement.setInt(5, passengerCount);
+            statement.setInt(6, totalFare);
+            statement.setString(7, "BOOKED");
 
             statement.executeUpdate();
         }
@@ -401,9 +400,9 @@ class DatabaseConstraintTest {
 
         String sql = """
                 INSERT INTO Reservations
-                    (pnr, user_id, schedule_id, schedule_class_id,
+                    (pnr, user_id, schedule_class_id,
                      booking_date, passenger_count, total_fare, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -411,11 +410,10 @@ class DatabaseConstraintTest {
             statement.setString(1, "PNR123456");
             statement.setInt(2, 1);
             statement.setInt(3, 1);
-            statement.setInt(4, 1);
-            statement.setString(5, "2026-11-19");
-            statement.setInt(6, passengerCount);
-            statement.setInt(7, totalFare);
-            statement.setString(8, status);
+            statement.setString(4, "2026-11-19");
+            statement.setInt(5, passengerCount);
+            statement.setInt(6, totalFare);
+            statement.setString(7, status);
 
             assertThrows(SQLException.class, statement::executeUpdate);
         }
