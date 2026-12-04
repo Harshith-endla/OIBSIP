@@ -123,6 +123,106 @@ public class ReservationRepository {
         }
     }
 
+    // Cancels a user's reservation and restores its available seats.
+    public boolean cancelReservation(int reservationId, int userId)
+            throws SQLException {
+
+        if (reservationId <= 0 || userId <= 0) {
+            throw new IllegalArgumentException(
+                    "Valid reservation and user IDs are required.");
+        }
+
+        String findReservationSql = """
+                SELECT schedule_class_id, passenger_count
+                FROM Reservations
+                WHERE reservation_id = ?
+                  AND user_id = ?
+                  AND status = 'BOOKED'
+                """;
+
+        String cancelReservationSql = """
+                UPDATE Reservations
+                SET status = 'CANCELLED'
+                WHERE reservation_id = ?
+                  AND user_id = ?
+                  AND status = 'BOOKED'
+                """;
+
+        String restoreSeatsSql = """
+                UPDATE Train_Schedule_Classes
+                SET available_seats = available_seats + ?
+                WHERE schedule_class_id = ?
+                  AND available_seats + ? <= total_seats
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            connection.setAutoCommit(false);
+
+            try {
+                int scheduleClassId;
+                int passengerCount;
+
+                // Verify ownership and retrieve the reservation details.
+                try (PreparedStatement statement = connection.prepareStatement(
+                        findReservationSql)) {
+
+                    statement.setInt(1, reservationId);
+                    statement.setInt(2, userId);
+
+                    try (ResultSet resultSet = statement.executeQuery()) {
+
+                        if (!resultSet.next()) {
+                            connection.rollback();
+                            return false;
+                        }
+
+                        scheduleClassId = resultSet.getInt("schedule_class_id");
+                        passengerCount = resultSet.getInt("passenger_count");
+                    }
+                }
+
+                // Cancel only if the reservation is still BOOKED.
+                try (PreparedStatement statement = connection.prepareStatement(
+                        cancelReservationSql)) {
+
+                    statement.setInt(1, reservationId);
+                    statement.setInt(2, userId);
+
+                    if (statement.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                // Restore the seats without exceeding the class capacity.
+                try (PreparedStatement statement = connection.prepareStatement(
+                        restoreSeatsSql)) {
+
+                    statement.setInt(1, passengerCount);
+                    statement.setInt(2, scheduleClassId);
+                    statement.setInt(3, passengerCount);
+
+                    if (statement.executeUpdate() != 1) {
+                        throw new SQLException(
+                                "Could not restore the available seats. "
+                                        + "The cancellation has been rolled back.");
+                    }
+                }
+
+                connection.commit();
+                return true;
+
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     // Retrieves all reservations for admin use.
     public List<Reservation> getAllReservations() throws SQLException {
 

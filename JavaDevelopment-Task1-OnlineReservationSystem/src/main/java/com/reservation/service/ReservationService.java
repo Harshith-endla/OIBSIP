@@ -352,4 +352,28 @@ public class ReservationService {
                 return reservationRepository.getPassengersByReservationId(
                                 reservationId);
         }
+
+        // Cancels a reservation belonging to the logged-in user.
+        public boolean cancelReservation(User user, int reservationId)
+                        throws SQLException {
+
+                if (user == null || !ValidationUtil.isValidId(user.getUserId())) {
+                        throw new IllegalArgumentException(
+                                        "A valid logged-in user is required.");
+                }
+
+                if (!UserRole.USER.equals(user.getRole())) {
+                        throw new IllegalArgumentException(
+                                        "Only registered users can cancel reservations.");
+                }
+
+                if (!ValidationUtil.isValidId(reservationId)) {
+                        throw new IllegalArgumentException(
+                                        "A valid reservation ID is required.");
+                }
+
+                return reservationRepository.cancelReservation(
+                                reservationId,
+                                user.getUserId());
+        }
 }

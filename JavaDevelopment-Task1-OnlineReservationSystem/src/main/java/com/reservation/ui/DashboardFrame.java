@@ -92,12 +92,11 @@ public class DashboardFrame extends JFrame {
                         ticketFrame.setVisible(true);
                 });
 
-                // Reservation cancellation feature will be connected later.
-                cancelReservationButton.addActionListener(e -> JOptionPane.showMessageDialog(
-                                this,
-                                "Reservation cancellation feature is coming soon.",
-                                "Cancel Reservation",
-                                JOptionPane.INFORMATION_MESSAGE));
+                // Open the reservation cancellation screen.
+                cancelReservationButton.addActionListener(e -> {
+                        CancelReservationFrame cancellationFrame = new CancelReservationFrame(user);
+                        cancellationFrame.setVisible(true);
+                });
 
                 logoutButton.addActionListener(e -> logout());
         }
