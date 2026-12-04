@@ -3,7 +3,7 @@ package com.reservation.ui;
 
 import com.reservation.model.Reservation;
 import com.reservation.model.User;
-import com.reservation.model.UserRole;
+import com.reservation.constants.UserRole;
 import com.reservation.service.ReservationService;
 
 import javax.swing.*;

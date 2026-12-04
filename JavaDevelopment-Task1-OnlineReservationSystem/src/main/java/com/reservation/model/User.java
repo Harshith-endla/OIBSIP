@@ -1,6 +1,8 @@
 
 package com.reservation.model;
 
+import com.reservation.constants.UserRole;
+
 public class User {
 
     private int userId;

@@ -1,7 +1,7 @@
 package com.reservation.service;
 
 import com.reservation.model.User;
-import com.reservation.model.UserRole;
+import com.reservation.constants.UserRole;
 import com.reservation.repository.UserRepository;
 import com.reservation.util.ValidationUtil;
 

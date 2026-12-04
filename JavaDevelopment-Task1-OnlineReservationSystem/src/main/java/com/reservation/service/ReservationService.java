@@ -7,7 +7,7 @@ import com.reservation.model.Train;
 import com.reservation.model.TrainSchedule;
 import com.reservation.model.TrainScheduleClass;
 import com.reservation.model.User;
-import com.reservation.model.UserRole;
+import com.reservation.constants.UserRole;
 import com.reservation.repository.ReservationRepository;
 import com.reservation.repository.TrainRepository;
 

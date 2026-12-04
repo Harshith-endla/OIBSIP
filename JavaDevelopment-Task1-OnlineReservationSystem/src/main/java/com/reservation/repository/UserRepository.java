@@ -3,7 +3,7 @@ package com.reservation.repository;
 
 import com.reservation.database.DatabaseConnection;
 import com.reservation.model.User;
-import com.reservation.model.UserRole;
+import com.reservation.constants.UserRole;
 import com.reservation.security.PasswordUtil;
 
 import java.security.GeneralSecurityException;
