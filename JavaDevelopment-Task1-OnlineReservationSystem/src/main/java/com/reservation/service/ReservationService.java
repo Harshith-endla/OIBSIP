@@ -327,4 +327,29 @@ public class ReservationService {
 
                 return reservationRepository.getAllReservations();
         }
+
+        // Retrieves reservations belonging to the specified user.
+        public List<Reservation> getReservationsByUserId(int userId)
+                        throws SQLException {
+
+                if (!ValidationUtil.isValidId(userId)) {
+                        throw new IllegalArgumentException(
+                                        "A valid user ID is required.");
+                }
+
+                return reservationRepository.getReservationsByUserId(userId);
+        }
+
+        // Retrieves passenger details for a selected reservation.
+        public List<ReservationPassenger> getPassengersByReservationId(
+                        int reservationId) throws SQLException {
+
+                if (!ValidationUtil.isValidId(reservationId)) {
+                        throw new IllegalArgumentException(
+                                        "A valid reservation ID is required.");
+                }
+
+                return reservationRepository.getPassengersByReservationId(
+                                reservationId);
+        }
 }

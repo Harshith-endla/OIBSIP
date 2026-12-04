@@ -56,14 +56,16 @@ public class DashboardFrame extends JFrame {
                 JPanel buttonPanel = new JPanel(new GridLayout(4, 1, 12, 12));
                 buttonPanel.setBackground(Color.WHITE);
 
-                JButton bookTicketButton = new JButton("Book Ticket");
-                JButton trainDetailsButton = new JButton("View Train Details");
-                JButton cancelReservationButton = new JButton("Cancel Reservation");
+                JButton bookTicketButton = new JButton("Book Tickets");
+                JButton viewTicketButton = new JButton(
+                                "View / Download Digital Ticket");
+                JButton cancelReservationButton = new JButton(
+                                "Cancel Reservation");
                 JButton logoutButton = new JButton("Logout");
 
                 JButton[] buttons = {
                                 bookTicketButton,
-                                trainDetailsButton,
+                                viewTicketButton,
                                 cancelReservationButton,
                                 logoutButton
                 };
@@ -84,14 +86,13 @@ public class DashboardFrame extends JFrame {
                         bookingFrame.setVisible(true);
                 });
 
-                // Temporary message until train details feature is implemented.
-                trainDetailsButton.addActionListener(e -> JOptionPane.showMessageDialog(
-                                this,
-                                "Train details feature is coming soon.",
-                                "Train Details",
-                                JOptionPane.INFORMATION_MESSAGE));
+                // Open the user's digital tickets.
+                viewTicketButton.addActionListener(e -> {
+                        ViewTicketsFrame ticketFrame = new ViewTicketsFrame(user);
+                        ticketFrame.setVisible(true);
+                });
 
-                // Temporary message until cancellation feature is implemented.
+                // Reservation cancellation feature will be connected later.
                 cancelReservationButton.addActionListener(e -> JOptionPane.showMessageDialog(
                                 this,
                                 "Reservation cancellation feature is coming soon.",
