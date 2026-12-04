@@ -46,8 +46,7 @@ public class BookTicketFrame extends JFrame {
         private final List<JTextField> dateOfBirthFields = new ArrayList<>();
         private final List<JComboBox<String>> genderComboBoxes = new ArrayList<>();
 
-        private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(
-                        Locale.forLanguageTag("en-IN"));
+        private final NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
 
         public BookTicketFrame(User user) {
 
@@ -125,38 +124,37 @@ public class BookTicketFrame extends JFrame {
 
                 scheduleComboBox = new JComboBox<>();
 
-                scheduleComboBox.setRenderer(
-                                new DefaultListCellRenderer() {
+                scheduleComboBox.setRenderer(new DefaultListCellRenderer() {
 
-                                        @Override
-                                        public Component getListCellRendererComponent(
-                                                        JList<?> list,
-                                                        Object value,
-                                                        int index,
-                                                        boolean isSelected,
-                                                        boolean cellHasFocus) {
+                        @Override
+                        public Component getListCellRendererComponent(
+                                        JList<?> list,
+                                        Object value,
+                                        int index,
+                                        boolean isSelected,
+                                        boolean cellHasFocus) {
 
-                                                super.getListCellRendererComponent(
-                                                                list,
-                                                                value,
-                                                                index,
-                                                                isSelected,
-                                                                cellHasFocus);
+                                super.getListCellRendererComponent(
+                                                list, value, index, isSelected, cellHasFocus);
 
-                                                if (value instanceof TrainSchedule schedule) {
-                                                        setText(
-                                                                        schedule.getTrainNumber()
-                                                                                        + " - "
-                                                                                        + schedule.getTrainName()
-                                                                                        + " | "
-                                                                                        + schedule.getJourneyDate()
-                                                                                        + " | "
-                                                                                        + schedule.getDepartureTime());
-                                                }
+                                if (value instanceof TrainSchedule schedule) {
+                                        setText(
+                                                        schedule.getTrainNumber()
+                                                                        + " - "
+                                                                        + schedule.getTrainName()
+                                                                        + " | "
+                                                                        + schedule.getSource()
+                                                                        + " to "
+                                                                        + schedule.getDestination()
+                                                                        + " | "
+                                                                        + schedule.getJourneyDate()
+                                                                        + " | "
+                                                                        + schedule.getDepartureTime());
+                                }
 
-                                                return this;
-                                        }
-                                });
+                                return this;
+                        }
+                });
 
                 gbc.gridx = 1;
                 gbc.gridy = 0;
@@ -194,37 +192,32 @@ public class BookTicketFrame extends JFrame {
 
                 classComboBox = new JComboBox<>();
 
-                classComboBox.setRenderer(
-                                new DefaultListCellRenderer() {
+                classComboBox.setRenderer(new DefaultListCellRenderer() {
 
-                                        @Override
-                                        public Component getListCellRendererComponent(
-                                                        JList<?> list,
-                                                        Object value,
-                                                        int index,
-                                                        boolean isSelected,
-                                                        boolean cellHasFocus) {
+                        @Override
+                        public Component getListCellRendererComponent(
+                                        JList<?> list,
+                                        Object value,
+                                        int index,
+                                        boolean isSelected,
+                                        boolean cellHasFocus) {
 
-                                                super.getListCellRendererComponent(
-                                                                list,
-                                                                value,
-                                                                index,
-                                                                isSelected,
-                                                                cellHasFocus);
+                                super.getListCellRendererComponent(
+                                                list, value, index, isSelected, cellHasFocus);
 
-                                                if (value instanceof TrainScheduleClass scheduleClass) {
-                                                        setText(
-                                                                        scheduleClass.getClassType()
-                                                                                        + " | Available Seats: "
-                                                                                        + scheduleClass.getAvailableSeats()
-                                                                                        + " | Fare: "
-                                                                                        + currencyFormat.format(
-                                                                                                        scheduleClass.getFarePerSeat()));
-                                                }
+                                if (value instanceof TrainScheduleClass scheduleClass) {
+                                        setText(
+                                                        scheduleClass.getClassType()
+                                                                        + " | Available Seats: "
+                                                                        + scheduleClass.getAvailableSeats()
+                                                                        + " | Fare: "
+                                                                        + currencyFormat.format(
+                                                                                        scheduleClass.getFarePerSeat()));
+                                }
 
-                                                return this;
-                                        }
-                                });
+                                return this;
+                        }
+                });
 
                 gbc.gridx = 1;
                 gbc.gridy = 2;
@@ -456,6 +449,10 @@ public class BookTicketFrame extends JFrame {
 
                 trainDetailsLabel.setText(
                                 "<html>"
+                                                + "Source: " + schedule.getSource()
+                                                + " &nbsp; | &nbsp; "
+                                                + "Destination: " + schedule.getDestination()
+                                                + " &nbsp; | &nbsp; "
                                                 + "Journey Date: " + schedule.getJourneyDate()
                                                 + " &nbsp; | &nbsp; "
                                                 + "Departure: " + schedule.getDepartureTime()
@@ -540,6 +537,10 @@ public class BookTicketFrame extends JFrame {
                                 ? null
                                 : (TrainScheduleClass) classComboBox.getSelectedItem();
 
+                if (fareLabel == null) {
+                        return;
+                }
+
                 if (scheduleClass == null) {
                         fareLabel.setText("Total Fare: ₹0.00");
                         return;
@@ -550,8 +551,7 @@ public class BookTicketFrame extends JFrame {
                 double totalFare = scheduleClass.getFarePerSeat() * passengerCount;
 
                 fareLabel.setText(
-                                "Total Fare: "
-                                                + currencyFormat.format(totalFare));
+                                "Total Fare: " + currencyFormat.format(totalFare));
         }
 
         // Create the bottom action buttons.
@@ -715,6 +715,8 @@ public class BookTicketFrame extends JFrame {
                                         this,
                                         "Train: " + schedule.getTrainName()
                                                         + "\nTrain Number: " + schedule.getTrainNumber()
+                                                        + "\nSource: " + schedule.getSource()
+                                                        + "\nDestination: " + schedule.getDestination()
                                                         + "\nClass: " + scheduleClass.getClassType()
                                                         + "\nJourney Date: " + schedule.getJourneyDate()
                                                         + "\nPassengers: " + passengers.size()
@@ -740,6 +742,8 @@ public class BookTicketFrame extends JFrame {
                                                         + "\n\nPNR: " + reservation.getPnr()
                                                         + "\nTrain: " + reservation.getTrainName()
                                                         + "\nClass: " + reservation.getClassType()
+                                                        + "\nSource: " + schedule.getSource()
+                                                        + "\nDestination: " + schedule.getDestination()
                                                         + "\nJourney Date: "
                                                         + reservation.getJourneyDate()
                                                         + "\nPassengers: "

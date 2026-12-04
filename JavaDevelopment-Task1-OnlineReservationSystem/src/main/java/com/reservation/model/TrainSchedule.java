@@ -7,10 +7,36 @@ public class TrainSchedule {
     private int trainId;
     private String trainNumber;
     private String trainName;
+    private String source;
+    private String destination;
     private String journeyDate;
     private String departureTime;
     private String arrivalTime;
 
+    // Constructor with station details.
+    public TrainSchedule(
+            int scheduleId,
+            int trainId,
+            String trainNumber,
+            String trainName,
+            String source,
+            String destination,
+            String journeyDate,
+            String departureTime,
+            String arrivalTime) {
+
+        this.scheduleId = scheduleId;
+        this.trainId = trainId;
+        this.trainNumber = trainNumber;
+        this.trainName = trainName;
+        this.source = source;
+        this.destination = destination;
+        this.journeyDate = journeyDate;
+        this.departureTime = departureTime;
+        this.arrivalTime = arrivalTime;
+    }
+
+    // Backward-compatible constructor.
     public TrainSchedule(
             int scheduleId,
             int trainId,
@@ -20,13 +46,16 @@ public class TrainSchedule {
             String departureTime,
             String arrivalTime) {
 
-        this.scheduleId = scheduleId;
-        this.trainId = trainId;
-        this.trainNumber = trainNumber;
-        this.trainName = trainName;
-        this.journeyDate = journeyDate;
-        this.departureTime = departureTime;
-        this.arrivalTime = arrivalTime;
+        this(
+                scheduleId,
+                trainId,
+                trainNumber,
+                trainName,
+                null,
+                null,
+                journeyDate,
+                departureTime,
+                arrivalTime);
     }
 
     public int getScheduleId() {
@@ -45,6 +74,14 @@ public class TrainSchedule {
         return trainName;
     }
 
+    public String getSource() {
+        return source;
+    }
+
+    public String getDestination() {
+        return destination;
+    }
+
     public String getJourneyDate() {
         return journeyDate;
     }
@@ -57,10 +94,10 @@ public class TrainSchedule {
         return arrivalTime;
     }
 
-    // Display readable schedule details in dropdowns.
     @Override
     public String toString() {
         return trainNumber + " - " + trainName
+                + " | " + source + " to " + destination
                 + " | " + journeyDate
                 + " | " + departureTime + " - " + arrivalTime;
     }

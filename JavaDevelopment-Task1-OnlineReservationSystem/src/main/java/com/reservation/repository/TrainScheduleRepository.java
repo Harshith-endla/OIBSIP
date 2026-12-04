@@ -47,7 +47,9 @@ public class TrainScheduleRepository {
                     ts.departure_time,
                     ts.arrival_time,
                     t.train_number,
-                    t.train_name
+                    t.train_name,
+                    t.source,
+                    t.destination
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
@@ -80,7 +82,9 @@ public class TrainScheduleRepository {
                     ts.departure_time,
                     ts.arrival_time,
                     t.train_number,
-                    t.train_name
+                    t.train_name,
+                    t.source,
+                    t.destination
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
@@ -117,7 +121,9 @@ public class TrainScheduleRepository {
                     ts.departure_time,
                     ts.arrival_time,
                     t.train_number,
-                    t.train_name
+                    t.train_name,
+                    t.source,
+                    t.destination
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
@@ -191,6 +197,8 @@ public class TrainScheduleRepository {
                 resultSet.getInt("train_id"),
                 resultSet.getString("train_number"),
                 resultSet.getString("train_name"),
+                resultSet.getString("source"),
+                resultSet.getString("destination"),
                 resultSet.getString("journey_date"),
                 resultSet.getString("departure_time"),
                 resultSet.getString("arrival_time"));

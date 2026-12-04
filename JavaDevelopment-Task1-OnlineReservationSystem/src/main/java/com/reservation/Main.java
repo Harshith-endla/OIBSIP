@@ -17,8 +17,7 @@ public class Main {
             DatabaseSchema.createTables();
 
             // Step 2: Create the administrator if configured.
-            AdminProvisioningService adminProvisioningService =
-        new AdminProvisioningService();
+            AdminProvisioningService adminProvisioningService = new AdminProvisioningService();
 
             adminProvisioningService.provisionAdmin();
 
