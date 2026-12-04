@@ -1,3 +1,4 @@
+
 package com.reservation.service;
 
 import com.reservation.model.TrainSchedule;
@@ -91,7 +92,7 @@ public class TrainScheduleClassService {
         public List<TrainScheduleClass> getClassesByScheduleId(int scheduleId)
                         throws SQLException {
 
-                if (scheduleId <= 0) {
+                if (!ValidationUtil.isValidId(scheduleId)) {
                         throw new IllegalArgumentException(
                                         "Invalid schedule ID.");
                 }
@@ -110,7 +111,7 @@ public class TrainScheduleClassService {
         public TrainScheduleClass getScheduleClassById(int scheduleClassId)
                         throws SQLException {
 
-                if (scheduleClassId <= 0) {
+                if (!ValidationUtil.isValidId(scheduleClassId)) {
                         throw new IllegalArgumentException(
                                         "Invalid schedule class ID.");
                 }
@@ -125,7 +126,7 @@ public class TrainScheduleClassService {
                         int totalSeats,
                         double farePerSeat) throws SQLException {
 
-                if (scheduleClassId <= 0) {
+                if (!ValidationUtil.isValidId(scheduleClassId)) {
                         throw new IllegalArgumentException(
                                         "Invalid schedule class ID.");
                 }
@@ -180,7 +181,7 @@ public class TrainScheduleClassService {
         public boolean deleteScheduleClass(int scheduleClassId)
                         throws SQLException {
 
-                if (scheduleClassId <= 0) {
+                if (!ValidationUtil.isValidId(scheduleClassId)) {
                         throw new IllegalArgumentException(
                                         "Invalid schedule class ID.");
                 }
@@ -193,6 +194,7 @@ public class TrainScheduleClassService {
                 }
 
                 if (scheduleClass.getAvailableSeats() != scheduleClass.getTotalSeats()) {
+
                         throw new IllegalArgumentException(
                                         "Cannot delete a class that has existing bookings.");
                 }
@@ -226,7 +228,7 @@ public class TrainScheduleClassService {
                         int availableSeats,
                         double farePerSeat) {
 
-                if (scheduleId <= 0) {
+                if (!ValidationUtil.isValidId(scheduleId)) {
                         throw new IllegalArgumentException(
                                         "Please select a valid train schedule.");
                 }

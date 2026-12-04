@@ -3,6 +3,7 @@ package com.reservation.ui;
 
 import com.reservation.model.User;
 import com.reservation.service.AuthenticationService;
+import com.reservation.util.ValidationUtil;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -10,15 +11,8 @@ import java.awt.*;
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.regex.Pattern;
 
 public class RegisterFrame extends JFrame {
-
-        private static final Pattern PHONE_PATTERN = Pattern.compile(
-                        "^(?:\\+91[ -]?)?[6-9]\\d{9}$");
-
-        private static final Pattern EMAIL_PATTERN = Pattern.compile(
-                        "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
         private final AuthenticationService authenticationService;
 
@@ -132,9 +126,9 @@ public class RegisterFrame extends JFrame {
 
                 try {
 
-                        if (fullName.isEmpty()
-                                        || email.isEmpty()
-                                        || phone.isEmpty()
+                        if (ValidationUtil.isBlank(fullName)
+                                        || ValidationUtil.isBlank(email)
+                                        || ValidationUtil.isBlank(phone)
                                         || password.length == 0
                                         || confirmPassword.length == 0) {
 
@@ -147,8 +141,8 @@ public class RegisterFrame extends JFrame {
                                 return;
                         }
 
-                        // Validate email address before registration.
-                        if (!EMAIL_PATTERN.matcher(email).matches()) {
+                        // Validate email address using the shared validation method.
+                        if (!ValidationUtil.isValidEmail(email)) {
 
                                 JOptionPane.showMessageDialog(
                                                 this,
@@ -160,8 +154,8 @@ public class RegisterFrame extends JFrame {
                                 return;
                         }
 
-                        // Validate phone number before registration.
-                        if (!isValidPhone(phone)) {
+                        // Validate phone number using the shared validation method.
+                        if (!ValidationUtil.isValidPhone(phone)) {
 
                                 JOptionPane.showMessageDialog(
                                                 this,
@@ -236,13 +230,6 @@ public class RegisterFrame extends JFrame {
                         passwordField.setText("");
                         confirmPasswordField.setText("");
                 }
-        }
-
-        // Validates an Indian mobile phone number.
-        private boolean isValidPhone(String phone) {
-
-                return phone != null
-                                && PHONE_PATTERN.matcher(phone).matches();
         }
 
         // Returns the user to the login screen.

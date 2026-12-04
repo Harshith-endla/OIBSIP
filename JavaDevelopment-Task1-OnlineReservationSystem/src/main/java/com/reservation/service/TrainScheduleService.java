@@ -96,7 +96,7 @@ public class TrainScheduleService {
     public TrainSchedule getScheduleById(int scheduleId)
             throws SQLException {
 
-        if (scheduleId <= 0) {
+        if (!ValidationUtil.isValidId(scheduleId)) {
             throw new IllegalArgumentException(
                     "Invalid schedule ID.");
         }
@@ -112,7 +112,7 @@ public class TrainScheduleService {
             String departureTime,
             String arrivalTime) throws SQLException {
 
-        if (scheduleId <= 0) {
+        if (!ValidationUtil.isValidId(scheduleId)) {
             throw new IllegalArgumentException(
                     "Invalid schedule ID.");
         }
@@ -152,7 +152,7 @@ public class TrainScheduleService {
     // Delete a schedule.
     public boolean deleteSchedule(int scheduleId) throws SQLException {
 
-        if (scheduleId <= 0) {
+        if (!ValidationUtil.isValidId(scheduleId)) {
             throw new IllegalArgumentException(
                     "Invalid schedule ID.");
         }
@@ -174,7 +174,7 @@ public class TrainScheduleService {
             String departureTime,
             String arrivalTime) {
 
-        if (trainId <= 0) {
+        if (!ValidationUtil.isValidId(trainId)) {
             throw new IllegalArgumentException(
                     "Please select a valid train.");
         }

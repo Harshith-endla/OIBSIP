@@ -1,9 +1,11 @@
+
 package com.reservation.service;
 
-import com.reservation.model.User;
 import com.reservation.constants.UserRole;
+import com.reservation.model.User;
 import com.reservation.repository.UserRepository;
 import com.reservation.security.PasswordUtil;
+import com.reservation.util.ValidationUtil;
 
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
@@ -31,34 +33,33 @@ public class AuthenticationService {
             String phone,
             char[] password) throws SQLException, GeneralSecurityException {
 
-        if (fullName == null || fullName.isBlank()
-                || email == null || email.isBlank()
-                || phone == null || phone.isBlank()
-                || password == null || password.length == 0) {
+        if (ValidationUtil.isBlank(fullName)
+                || ValidationUtil.isBlank(email)
+                || ValidationUtil.isBlank(phone)
+                || password == null
+                || password.length == 0) {
 
             throw new IllegalArgumentException("All fields are required.");
         }
 
-        // Trim text fields before validating them.
         String cleanedName = fullName.trim();
         String cleanedEmail = email.trim();
         String cleanedPhone = phone.trim();
 
-        if (!isValidEmail(cleanedEmail)) {
+        if (!ValidationUtil.isValidEmail(cleanedEmail)) {
             throw new IllegalArgumentException("Invalid email address.");
         }
 
-        if (!isValidPhone(cleanedPhone)) {
+        if (!ValidationUtil.isValidPhone(cleanedPhone)) {
             throw new IllegalArgumentException("Invalid phone number.");
         }
 
-        if (!isStrongPassword(password)) {
+        if (!ValidationUtil.isStrongPassword(password)) {
             throw new IllegalArgumentException(
                     "Password must contain at least 8 characters, "
                             + "including uppercase, lowercase, digit and special character.");
         }
 
-        // Reject duplicate email before attempting database insertion.
         if (userRepository.findByEmail(cleanedEmail) != null) {
             throw new IllegalArgumentException(
                     "An account with this email already exists.");
@@ -80,8 +81,9 @@ public class AuthenticationService {
     public User login(String email, char[] password)
             throws SQLException, GeneralSecurityException {
 
-        if (email == null || email.isBlank()
-                || password == null || password.length == 0) {
+        if (ValidationUtil.isBlank(email)
+                || password == null
+                || password.length == 0) {
             return null;
         }
 
@@ -108,9 +110,10 @@ public class AuthenticationService {
             char[] newPassword)
             throws SQLException, GeneralSecurityException {
 
-        if (email == null || email.isBlank()
-                || phone == null || phone.isBlank()
-                || newPassword == null || newPassword.length == 0) {
+        if (ValidationUtil.isBlank(email)
+                || ValidationUtil.isBlank(phone)
+                || newPassword == null
+                || newPassword.length == 0) {
 
             throw new IllegalArgumentException("All fields are required.");
         }
@@ -118,15 +121,15 @@ public class AuthenticationService {
         String cleanedEmail = email.trim();
         String cleanedPhone = phone.trim();
 
-        if (!isValidEmail(cleanedEmail)) {
+        if (!ValidationUtil.isValidEmail(cleanedEmail)) {
             throw new IllegalArgumentException("Invalid email address.");
         }
 
-        if (!isValidPhone(cleanedPhone)) {
+        if (!ValidationUtil.isValidPhone(cleanedPhone)) {
             throw new IllegalArgumentException("Invalid phone number.");
         }
 
-        if (!isStrongPassword(newPassword)) {
+        if (!ValidationUtil.isStrongPassword(newPassword)) {
             throw new IllegalArgumentException(
                     "Password must contain at least 8 characters, "
                             + "including uppercase, lowercase, digit and special character.");
@@ -138,54 +141,5 @@ public class AuthenticationService {
                 cleanedEmail,
                 cleanedPhone,
                 passwordHash);
-    }
-
-    private boolean isValidEmail(String email) {
-
-        return email.matches(
-                "^[A-Za-z0-9+_.-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z]{2,})+$");
-    }
-
-    private boolean isValidPhone(String phone) {
-
-        return phone.matches(
-                "^(\\+91[- ]?)?[6-9][0-9]{9}$");
-    }
-
-    private boolean isStrongPassword(char[] password) {
-
-        if (password.length < 8) {
-            return false;
-        }
-
-        boolean hasUpper = false;
-        boolean hasLower = false;
-        boolean hasDigit = false;
-        boolean hasSpecial = false;
-
-        for (char c : password) {
-
-            if (Character.isUpperCase(c)) {
-                hasUpper = true;
-
-            } else if (Character.isLowerCase(c)) {
-                hasLower = true;
-
-            } else if (Character.isDigit(c)) {
-                hasDigit = true;
-
-            } else if (isSpecialCharacter(c)) {
-                hasSpecial = true;
-            }
-        }
-
-        return hasUpper && hasLower && hasDigit && hasSpecial;
-    }
-
-    private boolean isSpecialCharacter(char c) {
-
-        // Whitespace must not count as a special character.
-        return !Character.isLetterOrDigit(c)
-                && !Character.isWhitespace(c);
     }
 }
