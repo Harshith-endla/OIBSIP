@@ -34,6 +34,60 @@ public class TrainScheduleRepository {
         }
     }
 
+    // Check whether a schedule already exists for a train on a journey date.
+    public boolean existsByTrainIdAndJourneyDate(
+            int trainId,
+            String journeyDate) throws SQLException {
+
+        String sql = """
+                SELECT 1
+                FROM Train_Schedules
+                WHERE train_id = ?
+                  AND journey_date = ?
+                LIMIT 1
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, trainId);
+            statement.setString(2, journeyDate);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
+    // Check for another schedule on the same train and date,
+    // excluding the current schedule during an update.
+    public boolean existsByTrainIdAndJourneyDateExcludingSchedule(
+            int trainId,
+            String journeyDate,
+            int scheduleId) throws SQLException {
+
+        String sql = """
+                SELECT 1
+                FROM Train_Schedules
+                WHERE train_id = ?
+                  AND journey_date = ?
+                  AND schedule_id != ?
+                LIMIT 1
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, trainId);
+            statement.setString(2, journeyDate);
+            statement.setInt(3, scheduleId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
+
     // Retrieve all train schedules with their train details.
     public List<TrainSchedule> getAllSchedules() throws SQLException {
 

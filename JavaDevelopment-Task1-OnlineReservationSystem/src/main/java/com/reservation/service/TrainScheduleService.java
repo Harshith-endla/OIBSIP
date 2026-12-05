@@ -68,12 +68,23 @@ public class TrainScheduleService {
                     "Selected train does not exist.");
         }
 
+        String formattedJourneyDate = journeyDate.trim();
+
+        // Prevent duplicate schedules for the same train and journey date.
+        if (scheduleRepository.existsByTrainIdAndJourneyDate(
+                trainId,
+                formattedJourneyDate)) {
+
+            throw new IllegalArgumentException(
+                    "A schedule for this train already exists on the selected journey date.");
+        }
+
         TrainSchedule schedule = new TrainSchedule(
                 0,
                 trainId,
                 train.getTrainNumber(),
                 train.getTrainName(),
-                journeyDate.trim(),
+                formattedJourneyDate,
                 departureTime.trim(),
                 arrivalTime.trim());
 
@@ -137,12 +148,24 @@ public class TrainScheduleService {
                     "Selected train does not exist.");
         }
 
+        String formattedJourneyDate = journeyDate.trim();
+
+        // Prevent conflicts with another schedule during an update.
+        if (scheduleRepository.existsByTrainIdAndJourneyDateExcludingSchedule(
+                trainId,
+                formattedJourneyDate,
+                scheduleId)) {
+
+            throw new IllegalArgumentException(
+                    "Another schedule for this train already exists on the selected journey date.");
+        }
+
         TrainSchedule updatedSchedule = new TrainSchedule(
                 scheduleId,
                 trainId,
                 train.getTrainNumber(),
                 train.getTrainName(),
-                journeyDate.trim(),
+                formattedJourneyDate,
                 departureTime.trim(),
                 arrivalTime.trim());
 
