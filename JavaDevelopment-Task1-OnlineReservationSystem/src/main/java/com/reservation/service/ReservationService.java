@@ -4,17 +4,19 @@ package com.reservation.service;
 import com.reservation.constants.UserRole;
 import com.reservation.model.Reservation;
 import com.reservation.model.ReservationPassenger;
-import com.reservation.model.Train;
+import com.reservation.model.ScheduleStop;
+import com.reservation.model.TrainClass;
+import com.reservation.model.TrainRouteStation;
 import com.reservation.model.TrainSchedule;
-import com.reservation.model.TrainScheduleClass;
 import com.reservation.model.User;
 import com.reservation.repository.ReservationRepository;
-import com.reservation.repository.TrainRepository;
 import com.reservation.util.ValidationUtil;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,17 +25,21 @@ import java.util.UUID;
 
 public class ReservationService {
 
+        private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+
         private final ReservationRepository reservationRepository;
         private final TrainScheduleService scheduleService;
-        private final TrainScheduleClassService scheduleClassService;
-        private final TrainRepository trainRepository;
+        private final TrainClassService trainClassService;
+        private final ScheduleStopService scheduleStopService;
+        private final TrainRouteStationService routeStationService;
 
         public ReservationService() {
                 this(
                                 new ReservationRepository(),
                                 new TrainScheduleService(),
-                                new TrainScheduleClassService(),
-                                new TrainRepository());
+                                new TrainClassService(),
+                                new ScheduleStopService(),
+                                new TrainRouteStationService());
         }
 
         public ReservationService(
@@ -42,60 +48,52 @@ public class ReservationService {
                 this(
                                 reservationRepository,
                                 new TrainScheduleService(),
-                                new TrainScheduleClassService(),
-                                new TrainRepository());
+                                new TrainClassService(),
+                                new ScheduleStopService(),
+                                new TrainRouteStationService());
         }
 
         public ReservationService(
                         ReservationRepository reservationRepository,
                         TrainScheduleService scheduleService,
-                        TrainScheduleClassService scheduleClassService,
-                        TrainRepository trainRepository) {
+                        TrainClassService trainClassService,
+                        ScheduleStopService scheduleStopService,
+                        TrainRouteStationService routeStationService) {
 
-                if (reservationRepository == null) {
-                        throw new IllegalArgumentException(
-                                        "Reservation repository cannot be null.");
-                }
+                if (reservationRepository == null
+                                || scheduleService == null
+                                || trainClassService == null
+                                || scheduleStopService == null
+                                || routeStationService == null) {
 
-                if (scheduleService == null) {
                         throw new IllegalArgumentException(
-                                        "Schedule service cannot be null.");
-                }
-
-                if (scheduleClassService == null) {
-                        throw new IllegalArgumentException(
-                                        "Schedule class service cannot be null.");
-                }
-
-                if (trainRepository == null) {
-                        throw new IllegalArgumentException(
-                                        "Train repository cannot be null.");
+                                        "Reservation service dependencies cannot be null.");
                 }
 
                 this.reservationRepository = reservationRepository;
                 this.scheduleService = scheduleService;
-                this.scheduleClassService = scheduleClassService;
-                this.trainRepository = trainRepository;
+                this.trainClassService = trainClassService;
+                this.scheduleStopService = scheduleStopService;
+                this.routeStationService = routeStationService;
         }
 
-        // Creates a reservation after validating all booking details.
+        // Creates a reservation using a schedule, class and journey segment.
         public Reservation createReservation(
                         User user,
                         int scheduleId,
-                        int scheduleClassId,
+                        int trainClassId,
+                        int boardingStationId,
+                        int destinationStationId,
                         List<ReservationPassenger> passengers)
                         throws SQLException {
 
                 validateBookingRequest(
                                 user,
                                 scheduleId,
-                                scheduleClassId,
+                                trainClassId,
+                                boardingStationId,
+                                destinationStationId,
                                 passengers);
-
-                List<ReservationPassenger> validatedPassengers = validatePassengers(
-                                passengers,
-                                scheduleId,
-                                scheduleClassId);
 
                 TrainSchedule schedule = scheduleService.getScheduleById(scheduleId);
 
@@ -104,90 +102,101 @@ public class ReservationService {
                                         "Selected train schedule does not exist.");
                 }
 
-                LocalDate journeyDate;
+                LocalDate serviceDate;
 
                 try {
-                        journeyDate = LocalDate.parse(schedule.getJourneyDate());
+                        serviceDate = LocalDate.parse(schedule.getServiceDate());
                 } catch (DateTimeParseException exception) {
                         throw new IllegalArgumentException(
-                                        "Invalid journey date in train schedule.");
+                                        "Invalid service date in train schedule.");
                 }
 
-                if (journeyDate.isBefore(LocalDate.now())) {
+                if (serviceDate.isBefore(LocalDate.now())) {
                         throw new IllegalArgumentException(
                                         "Cannot book tickets for a past journey date.");
                 }
 
-                TrainScheduleClass scheduleClass = scheduleClassService.getScheduleClassById(scheduleClassId);
+                TrainClass trainClass = trainClassService.getTrainClassById(trainClassId);
 
-                if (scheduleClass == null) {
+                if (trainClass == null) {
                         throw new IllegalArgumentException(
                                         "Selected train class does not exist.");
                 }
 
-                if (scheduleClass.getScheduleId() != scheduleId) {
+                if (trainClass.getTrainId() != schedule.getTrainId()) {
                         throw new IllegalArgumentException(
-                                        "Selected class does not belong to this train schedule.");
+                                        "Selected class does not belong to this train.");
                 }
+
+                List<ScheduleStop> stops = scheduleStopService.getStopsByScheduleId(scheduleId);
+
+                ScheduleStop boardingStop = findStop(
+                                stops, boardingStationId);
+
+                ScheduleStop destinationStop = findStop(
+                                stops, destinationStationId);
+
+                if (boardingStop == null || destinationStop == null) {
+                        throw new IllegalArgumentException(
+                                        "Boarding and destination stations must belong "
+                                                        + "to the selected schedule.");
+                }
+
+                if (destinationStop.getStopSequence() <= boardingStop.getStopSequence()) {
+
+                        throw new IllegalArgumentException(
+                                        "Destination must be after the boarding station.");
+                }
+
+                int distanceKm = calculateJourneyDistance(
+                                schedule.getTrainId(),
+                                boardingStationId,
+                                destinationStationId);
+
+                List<ReservationPassenger> validatedPassengers = validatePassengers(passengers, scheduleId,
+                                trainClassId);
 
                 int passengerCount = validatedPassengers.size();
 
-                if (scheduleClass.getAvailableSeats() < passengerCount) {
-                        throw new IllegalArgumentException(
-                                        "Only " + scheduleClass.getAvailableSeats()
-                                                        + " seats are currently available in "
-                                                        + scheduleClass.getClassType() + " class.");
-                }
-
-                Train train = trainRepository.getTrainById(
-                                schedule.getTrainId());
-
-                if (train == null) {
-                        throw new IllegalArgumentException(
-                                        "Train associated with this schedule does not exist.");
-                }
-
-                int totalFare;
+                long totalFarePaise;
 
                 try {
-                        totalFare = BigDecimal.valueOf(scheduleClass.getFarePerSeat())
-                                        .multiply(BigDecimal.valueOf(passengerCount))
-                                        .intValueExact();
+                        totalFarePaise = Math.multiplyExact(
+                                        Math.multiplyExact(
+                                                        (long) distanceKm,
+                                                        trainClass.getFarePerKmPaise()),
+                                        (long) passengerCount);
 
                 } catch (ArithmeticException exception) {
                         throw new IllegalArgumentException(
-                                        "Total fare must be a valid whole amount within the supported range.");
+                                        "The calculated reservation fare exceeds "
+                                                        + "the supported amount.");
                 }
 
                 String pnr = generatePnr();
                 String bookingDate = LocalDate.now().toString();
 
-                List<String> passengerNames = new ArrayList<>();
+                String departureTime = getStopTime(
+                                boardingStop, true);
 
-                for (ReservationPassenger passenger : validatedPassengers) {
-                        passengerNames.add(passenger.getPassengerName());
-                }
+                String arrivalTime = getStopTime(
+                                destinationStop, false);
 
                 Reservation reservation = new Reservation(
-                                0,
                                 pnr,
                                 user.getUserId(),
                                 scheduleId,
-                                scheduleClassId,
-                                String.join(", ", passengerNames),
-                                schedule.getTrainNumber(),
-                                schedule.getTrainName(),
-                                scheduleClass.getClassType(),
-                                train.getSource(),
-                                train.getDestination(),
-                                schedule.getJourneyDate(),
-                                schedule.getDepartureTime(),
-                                schedule.getArrivalTime(),
+                                trainClassId,
+                                boardingStationId,
+                                destinationStationId,
                                 bookingDate,
                                 passengerCount,
-                                totalFare,
+                                distanceKm,
+                                totalFarePaise,
                                 "BOOKED");
 
+                // Persist the reservation and passengers.
+                // The repository handles seat allocation transactionally.
                 boolean created = reservationRepository.createReservation(
                                 reservation,
                                 validatedPassengers);
@@ -197,17 +206,43 @@ public class ReservationService {
                                         "Unable to complete the reservation.");
                 }
 
-                return reservation;
+                // Return a reservation populated with display information.
+                return new Reservation(
+                                0,
+                                pnr,
+                                user.getUserId(),
+                                scheduleId,
+                                trainClassId,
+                                boardingStationId,
+                                destinationStationId,
+                                bookingDate,
+                                passengerCount,
+                                distanceKm,
+                                totalFarePaise,
+                                "BOOKED",
+                                getPassengerNames(validatedPassengers),
+                                schedule.getTrainNumber(),
+                                schedule.getTrainName(),
+                                trainClass.getClassType(),
+                                boardingStop.getStationName(),
+                                destinationStop.getStationName(),
+                                schedule.getServiceDate(),
+                                departureTime,
+                                arrivalTime);
         }
 
-        // Validates the booking request.
+        // Validates the main booking request.
         private void validateBookingRequest(
                         User user,
                         int scheduleId,
-                        int scheduleClassId,
+                        int trainClassId,
+                        int boardingStationId,
+                        int destinationStationId,
                         List<ReservationPassenger> passengers) {
 
-                if (user == null || !ValidationUtil.isValidId(user.getUserId())) {
+                if (user == null
+                                || !ValidationUtil.isValidId(user.getUserId())) {
+
                         throw new IllegalArgumentException(
                                         "A valid logged-in user is required.");
                 }
@@ -222,9 +257,21 @@ public class ReservationService {
                                         "Please select a valid train schedule.");
                 }
 
-                if (!ValidationUtil.isValidId(scheduleClassId)) {
+                if (!ValidationUtil.isValidId(trainClassId)) {
                         throw new IllegalArgumentException(
                                         "Please select a valid train class.");
+                }
+
+                if (!ValidationUtil.isValidId(boardingStationId)
+                                || !ValidationUtil.isValidId(destinationStationId)) {
+
+                        throw new IllegalArgumentException(
+                                        "Please select valid boarding and destination stations.");
+                }
+
+                if (boardingStationId == destinationStationId) {
+                        throw new IllegalArgumentException(
+                                        "Boarding and destination stations cannot be the same.");
                 }
 
                 if (passengers == null
@@ -236,11 +283,105 @@ public class ReservationService {
                 }
         }
 
-        // Validates and normalizes individual passenger details.
+        // Finds a station's stop in the selected schedule.
+        private ScheduleStop findStop(
+                        List<ScheduleStop> stops,
+                        int stationId) {
+
+                for (ScheduleStop stop : stops) {
+                        if (stop.getStationId() == stationId) {
+                                return stop;
+                        }
+                }
+
+                return null;
+        }
+
+        // Calculates the distance between two stations using the train route.
+        private int calculateJourneyDistance(
+                        int trainId,
+                        int boardingStationId,
+                        int destinationStationId) throws SQLException {
+
+                List<TrainRouteStation> route = routeStationService.getRouteByTrainId(trainId);
+
+                TrainRouteStation boardingRouteStation = null;
+                TrainRouteStation destinationRouteStation = null;
+
+                for (TrainRouteStation routeStation : route) {
+
+                        if (routeStation.getStationId() == boardingStationId) {
+                                boardingRouteStation = routeStation;
+                        }
+
+                        if (routeStation.getStationId() == destinationStationId) {
+                                destinationRouteStation = routeStation;
+                        }
+                }
+
+                if (boardingRouteStation == null
+                                || destinationRouteStation == null) {
+
+                        throw new IllegalArgumentException(
+                                        "Selected stations are not configured "
+                                                        + "in the train's route.");
+                }
+
+                BigDecimal boardingDistance = new BigDecimal(
+                                String.valueOf(
+                                                boardingRouteStation.getDistanceFromStartKm()));
+
+                BigDecimal destinationDistance = new BigDecimal(
+                                String.valueOf(
+                                                destinationRouteStation.getDistanceFromStartKm()));
+
+                try {
+                        int distance = destinationDistance
+                                        .subtract(boardingDistance)
+                                        .abs()
+                                        .intValueExact();
+
+                        if (distance <= 0) {
+                                throw new IllegalArgumentException(
+                                                "Journey distance must be greater than zero.");
+                        }
+
+                        return distance;
+
+                } catch (ArithmeticException exception) {
+                        throw new IllegalArgumentException(
+                                        "Journey distance must be a whole number of kilometres.");
+                }
+        }
+
+        // Returns the relevant time at a schedule stop.
+        private String getStopTime(
+                        ScheduleStop stop,
+                        boolean departure) {
+
+                LocalDateTime dateTime = departure
+                                ? stop.getDepartureDatetime()
+                                : stop.getArrivalDatetime();
+
+                if (dateTime == null) {
+                        dateTime = departure
+                                        ? stop.getArrivalDatetime()
+                                        : stop.getDepartureDatetime();
+                }
+
+                if (dateTime == null) {
+                        throw new IllegalArgumentException(
+                                        "Schedule stop is missing its required time.");
+                }
+
+                return dateTime.format(TIME_FORMATTER);
+        }
+
+        // Validates and normalizes passenger details.
         private List<ReservationPassenger> validatePassengers(
                         List<ReservationPassenger> passengers,
                         int scheduleId,
-                        int scheduleClassId) {
+                        int trainClassId) {
 
                 List<ReservationPassenger> validatedPassengers = new ArrayList<>();
 
@@ -301,7 +442,7 @@ public class ReservationService {
                                                         0,
                                                         0,
                                                         scheduleId,
-                                                        scheduleClassId,
+                                                        trainClassId,
                                                         name.trim(),
                                                         birthDate.toString(),
                                                         gender,
@@ -309,6 +450,19 @@ public class ReservationService {
                 }
 
                 return validatedPassengers;
+        }
+
+        // Joins passenger names for the reservation display.
+        private String getPassengerNames(
+                        List<ReservationPassenger> passengers) {
+
+                List<String> names = new ArrayList<>();
+
+                for (ReservationPassenger passenger : passengers) {
+                        names.add(passenger.getPassengerName());
+                }
+
+                return String.join(", ", names);
         }
 
         // Generates a unique booking reference.
@@ -328,7 +482,7 @@ public class ReservationService {
                 return reservationRepository.getAllReservations();
         }
 
-        // Retrieves reservations belonging to the specified user.
+        // Retrieves reservations belonging to a user.
         public List<Reservation> getReservationsByUserId(int userId)
                         throws SQLException {
 
@@ -340,7 +494,7 @@ public class ReservationService {
                 return reservationRepository.getReservationsByUserId(userId);
         }
 
-        // Retrieves passenger details for a selected reservation.
+        // Retrieves passenger details for a reservation.
         public List<ReservationPassenger> getPassengersByReservationId(
                         int reservationId) throws SQLException {
 
@@ -354,10 +508,13 @@ public class ReservationService {
         }
 
         // Cancels a reservation belonging to the logged-in user.
-        public boolean cancelReservation(User user, int reservationId)
-                        throws SQLException {
+        public boolean cancelReservation(
+                        User user,
+                        int reservationId) throws SQLException {
 
-                if (user == null || !ValidationUtil.isValidId(user.getUserId())) {
+                if (user == null
+                                || !ValidationUtil.isValidId(user.getUserId())) {
+
                         throw new IllegalArgumentException(
                                         "A valid logged-in user is required.");
                 }

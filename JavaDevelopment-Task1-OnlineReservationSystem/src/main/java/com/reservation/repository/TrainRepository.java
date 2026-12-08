@@ -17,9 +17,8 @@ public class TrainRepository {
     public boolean addTrain(Train train) throws SQLException {
 
         String sql = """
-                INSERT INTO Trains
-                (train_number, train_name, source, destination)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO Trains (train_number, train_name)
+                VALUES (?, ?)
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -27,8 +26,6 @@ public class TrainRepository {
 
             statement.setString(1, train.getTrainNumber());
             statement.setString(2, train.getTrainName());
-            statement.setString(3, train.getSource());
-            statement.setString(4, train.getDestination());
 
             return statement.executeUpdate() == 1;
         }
@@ -87,7 +84,7 @@ public class TrainRepository {
         List<Train> trains = new ArrayList<>();
 
         String sql = """
-                SELECT train_id, train_number, train_name, source, destination
+                SELECT train_id, train_number, train_name
                 FROM Trains
                 ORDER BY train_number
                 """;
@@ -108,7 +105,7 @@ public class TrainRepository {
     public Train getTrainById(int trainId) throws SQLException {
 
         String sql = """
-                SELECT train_id, train_number, train_name, source, destination
+                SELECT train_id, train_number, train_name
                 FROM Trains
                 WHERE train_id = ?
                 """;
@@ -156,9 +153,7 @@ public class TrainRepository {
         String sql = """
                 UPDATE Trains
                 SET train_number = ?,
-                    train_name = ?,
-                    source = ?,
-                    destination = ?
+                    train_name = ?
                 WHERE train_id = ?
                 """;
 
@@ -167,9 +162,7 @@ public class TrainRepository {
 
             statement.setString(1, train.getTrainNumber());
             statement.setString(2, train.getTrainName());
-            statement.setString(3, train.getSource());
-            statement.setString(4, train.getDestination());
-            statement.setInt(5, train.getTrainId());
+            statement.setInt(3, train.getTrainId());
 
             return statement.executeUpdate() == 1;
         }
@@ -195,8 +188,6 @@ public class TrainRepository {
         return new Train(
                 resultSet.getInt("train_id"),
                 resultSet.getString("train_number"),
-                resultSet.getString("train_name"),
-                resultSet.getString("source"),
-                resultSet.getString("destination"));
+                resultSet.getString("train_name"));
     }
 }

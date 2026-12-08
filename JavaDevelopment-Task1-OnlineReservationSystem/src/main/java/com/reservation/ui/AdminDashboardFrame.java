@@ -67,7 +67,7 @@ public class AdminDashboardFrame extends JFrame {
 
         JButton manageSchedulesButton = new JButton("Manage Train Schedules");
 
-        JButton manageScheduleClassesButton = new JButton("Manage Train Schedule Classes");
+        JButton manageTrainClassesButton = new JButton("Manage Train Classes");
 
         JButton viewReservationsButton = new JButton("View Reservations");
 
@@ -76,7 +76,7 @@ public class AdminDashboardFrame extends JFrame {
         JButton[] buttons = {
                 manageTrainsButton,
                 manageSchedulesButton,
-                manageScheduleClassesButton,
+                manageTrainClassesButton,
                 viewReservationsButton,
                 logoutButton
         };
@@ -98,8 +98,8 @@ public class AdminDashboardFrame extends JFrame {
         manageSchedulesButton.addActionListener(
                 e -> openManageSchedules());
 
-        manageScheduleClassesButton.addActionListener(
-                e -> openManageScheduleClasses());
+        manageTrainClassesButton.addActionListener(
+                e -> openManageTrainClasses());
 
         viewReservationsButton.addActionListener(
                 e -> openReservations());
@@ -125,10 +125,10 @@ public class AdminDashboardFrame extends JFrame {
         dispose();
     }
 
-    // Open train schedule class management.
-    private void openManageScheduleClasses() {
+    // Open train class management.
+    private void openManageTrainClasses() {
 
-        ManageTrainScheduleClassesFrame frame = new ManageTrainScheduleClassesFrame(user);
+        ManageTrainClassesFrame frame = new ManageTrainClassesFrame(user);
 
         frame.setVisible(true);
         dispose();

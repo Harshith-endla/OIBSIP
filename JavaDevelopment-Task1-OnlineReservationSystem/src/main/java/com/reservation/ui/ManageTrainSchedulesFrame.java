@@ -1,10 +1,10 @@
 
 package com.reservation.ui;
 
+import com.reservation.constants.UserRole;
 import com.reservation.model.Train;
 import com.reservation.model.TrainSchedule;
 import com.reservation.model.User;
-import com.reservation.constants.UserRole;
 import com.reservation.service.TrainScheduleService;
 import com.reservation.service.TrainService;
 
@@ -13,9 +13,20 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 public class ManageTrainSchedulesFrame extends JFrame {
+
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE;
+
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+
+    private static final DateTimeFormatter DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final User user;
     private final TrainScheduleService scheduleService;
@@ -39,11 +50,10 @@ public class ManageTrainSchedulesFrame extends JFrame {
         loadSchedules();
     }
 
-    // Configures the train schedule management window.
     private void initializeUI() {
 
         setTitle("Online Reservation System - Manage Train Schedules");
-        setSize(1100, 600);
+        setSize(1150, 620);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
@@ -57,17 +67,16 @@ public class ManageTrainSchedulesFrame extends JFrame {
                 SwingConstants.CENTER);
 
         titleLabel.setFont(new Font("Arial", Font.BOLD, 22));
-
         mainPanel.add(titleLabel, BorderLayout.NORTH);
 
-        // Train schedule table.
         String[] columns = {
                 "Schedule ID",
                 "Train Number",
                 "Train Name",
-                "Journey Date",
-                "Departure",
-                "Arrival"
+                "Service Date",
+                "Direction",
+                "Departure Date-Time",
+                "Outbound Schedule ID"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
@@ -79,17 +88,12 @@ public class ManageTrainSchedulesFrame extends JFrame {
         };
 
         scheduleTable = new JTable(tableModel);
-
         scheduleTable.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
-
         scheduleTable.setRowHeight(25);
 
-        JScrollPane scrollPane = new JScrollPane(scheduleTable);
+        mainPanel.add(new JScrollPane(scheduleTable), BorderLayout.CENTER);
 
-        mainPanel.add(scrollPane, BorderLayout.CENTER);
-
-        // Action buttons.
         JPanel buttonPanel = new JPanel(
                 new GridLayout(2, 3, 10, 10));
 
@@ -116,10 +120,8 @@ public class ManageTrainSchedulesFrame extends JFrame {
         }
 
         mainPanel.add(buttonPanel, BorderLayout.SOUTH);
-
         add(mainPanel);
 
-        // Button actions.
         addButton.addActionListener(e -> addSchedule());
         updateButton.addActionListener(e -> updateSchedule());
         deleteButton.addActionListener(e -> deleteSchedule());
@@ -127,7 +129,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
         backButton.addActionListener(e -> goBack());
     }
 
-    // Loads all train schedules into the table.
     private void loadSchedules() {
 
         try {
@@ -142,9 +143,12 @@ public class ManageTrainSchedulesFrame extends JFrame {
                         schedule.getScheduleId(),
                         schedule.getTrainNumber(),
                         schedule.getTrainName(),
-                        schedule.getJourneyDate(),
-                        schedule.getDepartureTime(),
-                        schedule.getArrivalTime()
+                        schedule.getServiceDate(),
+                        schedule.getDirection(),
+                        schedule.getDepartureDateTime(),
+                        schedule.getReturnOfScheduleId() == null
+                                ? "-"
+                                : schedule.getReturnOfScheduleId()
                 });
             }
 
@@ -154,7 +158,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
         }
     }
 
-    // Opens a form to add a new train schedule.
     private void addSchedule() {
 
         JComboBox<Train> trainComboBox = createTrainComboBox();
@@ -163,30 +166,24 @@ public class ManageTrainSchedulesFrame extends JFrame {
             return;
         }
 
-        JTextField dateField = new JTextField();
-        JTextField departureField = new JTextField();
-        JTextField arrivalField = new JTextField();
-
-        JPanel formPanel = createScheduleForm(
-                trainComboBox,
-                dateField,
-                departureField,
-                arrivalField);
-
-        int choice = JOptionPane.showConfirmDialog(
-                this,
-                formPanel,
-                "Add Train Schedule",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
-
         try {
 
-            Train selectedTrain = (Train) trainComboBox.getSelectedItem();
+            ScheduleForm form = new ScheduleForm(
+                    trainComboBox,
+                    null);
+
+            int choice = JOptionPane.showConfirmDialog(
+                    this,
+                    form.getPanel(),
+                    "Add Train Schedule",
+                    JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
+
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
+            }
+
+            Train selectedTrain = form.getSelectedTrain();
 
             if (selectedTrain == null) {
                 throw new IllegalArgumentException(
@@ -195,9 +192,10 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
             boolean added = scheduleService.addSchedule(
                     selectedTrain.getTrainId(),
-                    dateField.getText(),
-                    departureField.getText(),
-                    arrivalField.getText());
+                    form.getServiceDate(),
+                    form.getDirection(),
+                    form.getDepartureDateTime(),
+                    form.getReturnOfScheduleId());
 
             if (added) {
 
@@ -212,22 +210,14 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
         } catch (IllegalArgumentException e) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    e.getMessage(),
-                    "Invalid Schedule Details",
-                    JOptionPane.WARNING_MESSAGE);
+            showValidationError(e);
 
         } catch (SQLException e) {
 
-            showError(
-                    "Unable to add schedule. A schedule may already exist "
-                            + "for this train on the selected date.",
-                    e);
+            showError("Unable to add train schedule.", e);
         }
     }
 
-    // Opens a form to update the selected train schedule.
     private void updateSchedule() {
 
         int selectedRow = scheduleTable.getSelectedRow();
@@ -267,23 +257,13 @@ public class ManageTrainSchedulesFrame extends JFrame {
                 return;
             }
 
-            selectTrain(trainComboBox, schedule.getTrainId());
-
-            JTextField dateField = new JTextField(schedule.getJourneyDate());
-
-            JTextField departureField = new JTextField(schedule.getDepartureTime());
-
-            JTextField arrivalField = new JTextField(schedule.getArrivalTime());
-
-            JPanel formPanel = createScheduleForm(
+            ScheduleForm form = new ScheduleForm(
                     trainComboBox,
-                    dateField,
-                    departureField,
-                    arrivalField);
+                    schedule);
 
             int choice = JOptionPane.showConfirmDialog(
                     this,
-                    formPanel,
+                    form.getPanel(),
                     "Update Train Schedule",
                     JOptionPane.OK_CANCEL_OPTION,
                     JOptionPane.PLAIN_MESSAGE);
@@ -292,7 +272,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
                 return;
             }
 
-            Train selectedTrain = (Train) trainComboBox.getSelectedItem();
+            Train selectedTrain = form.getSelectedTrain();
 
             if (selectedTrain == null) {
                 throw new IllegalArgumentException(
@@ -302,9 +282,10 @@ public class ManageTrainSchedulesFrame extends JFrame {
             boolean updated = scheduleService.updateSchedule(
                     scheduleId,
                     selectedTrain.getTrainId(),
-                    dateField.getText(),
-                    departureField.getText(),
-                    arrivalField.getText());
+                    form.getServiceDate(),
+                    form.getDirection(),
+                    form.getDepartureDateTime(),
+                    form.getReturnOfScheduleId());
 
             if (updated) {
 
@@ -327,22 +308,14 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
         } catch (IllegalArgumentException e) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    e.getMessage(),
-                    "Invalid Schedule Details",
-                    JOptionPane.WARNING_MESSAGE);
+            showValidationError(e);
 
         } catch (SQLException e) {
 
-            showError(
-                    "Unable to update schedule. The selected train may "
-                            + "already have a schedule on that date.",
-                    e);
+            showError("Unable to update train schedule.", e);
         }
     }
 
-    // Deletes the selected train schedule.
     private void deleteSchedule() {
 
         int selectedRow = scheduleTable.getSelectedRow();
@@ -362,12 +335,12 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
         String trainNumber = tableModel.getValueAt(selectedRow, 1).toString();
 
-        String journeyDate = tableModel.getValueAt(selectedRow, 3).toString();
+        String serviceDate = tableModel.getValueAt(selectedRow, 3).toString();
 
         int choice = JOptionPane.showConfirmDialog(
                 this,
                 "Are you sure you want to delete the schedule for train "
-                        + trainNumber + " on " + journeyDate + "?",
+                        + trainNumber + " on " + serviceDate + "?",
                 "Confirm Delete",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
@@ -403,12 +376,11 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
             showError(
                     "Unable to delete this schedule. It may have "
-                            + "associated reservations or class records.",
+                            + "associated reservations or a linked return schedule.",
                     e);
         }
     }
 
-    // Creates a dropdown containing all available trains.
     private JComboBox<Train> createTrainComboBox() {
 
         JComboBox<Train> trainComboBox = new JComboBox<>();
@@ -441,7 +413,6 @@ public class ManageTrainSchedulesFrame extends JFrame {
         }
     }
 
-    // Selects a train in the dropdown using its ID.
     private void selectTrain(
             JComboBox<Train> trainComboBox,
             int trainId) {
@@ -457,42 +428,235 @@ public class ManageTrainSchedulesFrame extends JFrame {
         }
     }
 
-    // Creates the train schedule input form.
-    private JPanel createScheduleForm(
-            JComboBox<Train> trainComboBox,
-            JTextField dateField,
-            JTextField departureField,
-            JTextField arrivalField) {
+    private class ScheduleForm {
 
-        JPanel formPanel = new JPanel(
-                new GridLayout(0, 2, 10, 10));
+        private final JComboBox<Train> trainComboBox;
+        private final JTextField serviceDateField;
+        private final JComboBox<String> directionComboBox;
+        private final JTextField departureTimeField;
+        private final JComboBox<TrainSchedule> outboundScheduleComboBox;
+        private final JPanel panel;
 
-        formPanel.add(new JLabel("Select Train:"));
-        formPanel.add(trainComboBox);
+        private final Integer currentScheduleId;
 
-        formPanel.add(new JLabel("Journey Date (yyyy-MM-dd):"));
-        formPanel.add(dateField);
+        ScheduleForm(
+                JComboBox<Train> trainComboBox,
+                TrainSchedule existingSchedule) throws SQLException {
 
-        formPanel.add(new JLabel("Departure Time (HH:mm):"));
-        formPanel.add(departureField);
+            this.trainComboBox = trainComboBox;
 
-        formPanel.add(new JLabel("Arrival Time (HH:mm):"));
-        formPanel.add(arrivalField);
+            this.currentScheduleId = existingSchedule == null
+                    ? null
+                    : existingSchedule.getScheduleId();
 
-        return formPanel;
+            serviceDateField = new JTextField();
+            directionComboBox = new JComboBox<>(
+                    new String[] { "OUTBOUND", "RETURN" });
+            departureTimeField = new JTextField();
+            outboundScheduleComboBox = new JComboBox<>();
+
+            panel = new JPanel(new GridLayout(0, 2, 10, 10));
+
+            panel.add(new JLabel("Select Train:"));
+            panel.add(trainComboBox);
+
+            panel.add(new JLabel("Service Date (yyyy-MM-dd):"));
+            panel.add(serviceDateField);
+
+            panel.add(new JLabel("Direction:"));
+            panel.add(directionComboBox);
+
+            panel.add(new JLabel("Departure Time (HH:mm):"));
+            panel.add(departureTimeField);
+
+            panel.add(new JLabel("Outbound Schedule Reference:"));
+            panel.add(outboundScheduleComboBox);
+
+            trainComboBox.addActionListener(e -> refreshOutboundSchedules());
+            directionComboBox.addActionListener(e -> updateReferenceField());
+
+            if (existingSchedule != null) {
+
+                selectTrain(
+                        trainComboBox,
+                        existingSchedule.getTrainId());
+
+                String departureDateTime = existingSchedule.getDepartureDateTime();
+
+                try {
+
+                    LocalDateTime dateTime = LocalDateTime.parse(departureDateTime);
+
+                    serviceDateField.setText(
+                            dateTime.toLocalDate().format(DATE_FORMAT));
+
+                    departureTimeField.setText(
+                            dateTime.toLocalTime().format(TIME_FORMAT));
+
+                } catch (DateTimeParseException e) {
+
+                    throw new IllegalArgumentException(
+                            "The existing departure date-time is invalid: "
+                                    + departureDateTime);
+                }
+
+                directionComboBox.setSelectedItem(
+                        existingSchedule.getDirection());
+            }
+
+            refreshOutboundSchedules(
+                    existingSchedule == null
+                            ? null
+                            : existingSchedule.getReturnOfScheduleId());
+
+            updateReferenceField();
+        }
+
+        private JPanel getPanel() {
+            return panel;
+        }
+
+        private Train getSelectedTrain() {
+            return (Train) trainComboBox.getSelectedItem();
+        }
+
+        private String getServiceDate() {
+
+            String value = serviceDateField.getText().trim();
+
+            try {
+                return LocalDate.parse(value, DATE_FORMAT).format(DATE_FORMAT);
+            } catch (DateTimeParseException e) {
+                throw new IllegalArgumentException(
+                        "Please enter the service date in yyyy-MM-dd format.");
+            }
+        }
+
+        private String getDirection() {
+            return (String) directionComboBox.getSelectedItem();
+        }
+
+        private String getDepartureDateTime() {
+
+            LocalDate serviceDate;
+
+            try {
+
+                serviceDate = LocalDate.parse(
+                        getServiceDate(),
+                        DATE_FORMAT);
+
+            } catch (DateTimeParseException e) {
+
+                throw new IllegalArgumentException(
+                        "Please enter a valid service date in yyyy-MM-dd format.");
+            }
+
+            LocalTime departureTime;
+
+            try {
+
+                departureTime = LocalTime.parse(
+                        departureTimeField.getText().trim(),
+                        TIME_FORMAT);
+
+            } catch (DateTimeParseException e) {
+
+                throw new IllegalArgumentException(
+                        "Please enter the departure time in HH:mm format, "
+                                + "for example 18:30.");
+            }
+
+            return LocalDateTime.of(
+                    serviceDate,
+                    departureTime).format(DATE_TIME_FORMAT);
+        }
+
+        private Integer getReturnOfScheduleId() {
+
+            if (!"RETURN".equals(getDirection())) {
+                return null;
+            }
+
+            TrainSchedule selected = (TrainSchedule) outboundScheduleComboBox.getSelectedItem();
+
+            return selected == null
+                    ? null
+                    : selected.getScheduleId();
+        }
+
+        private void updateReferenceField() {
+
+            boolean isReturn = "RETURN".equals(getDirection());
+
+            outboundScheduleComboBox.setEnabled(isReturn);
+        }
+
+        private void refreshOutboundSchedules() {
+            refreshOutboundSchedules(null);
+        }
+
+        private void refreshOutboundSchedules(Integer preferredScheduleId) {
+
+            outboundScheduleComboBox.removeAllItems();
+
+            Train selectedTrain = getSelectedTrain();
+
+            if (selectedTrain == null) {
+                return;
+            }
+
+            try {
+
+                List<TrainSchedule> schedules = scheduleService.getAllSchedules();
+
+                for (TrainSchedule schedule : schedules) {
+
+                    boolean isSameTrain = schedule.getTrainId() == selectedTrain.getTrainId();
+
+                    boolean isOutbound = "OUTBOUND".equals(schedule.getDirection());
+
+                    boolean isNotCurrentSchedule = currentScheduleId == null
+                            || schedule.getScheduleId() != currentScheduleId;
+
+                    if (isSameTrain && isOutbound && isNotCurrentSchedule) {
+
+                        outboundScheduleComboBox.addItem(schedule);
+
+                        if (preferredScheduleId != null
+                                && schedule.getScheduleId() == preferredScheduleId) {
+
+                            outboundScheduleComboBox.setSelectedItem(schedule);
+                        }
+                    }
+                }
+
+            } catch (SQLException e) {
+
+                showError(
+                        "Unable to load outbound schedule references.",
+                        e);
+            }
+        }
     }
 
-    // Returns to the administrator dashboard.
     private void goBack() {
 
         AdminDashboardFrame dashboard = new AdminDashboardFrame(user);
 
         dashboard.setVisible(true);
-
         dispose();
     }
 
-    // Displays database errors.
+    private void showValidationError(IllegalArgumentException e) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                e.getMessage(),
+                "Invalid Schedule Details",
+                JOptionPane.WARNING_MESSAGE);
+    }
+
     private void showError(String message, SQLException e) {
 
         JOptionPane.showMessageDialog(

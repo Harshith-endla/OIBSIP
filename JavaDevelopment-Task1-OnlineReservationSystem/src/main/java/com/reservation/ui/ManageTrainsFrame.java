@@ -1,9 +1,9 @@
 
 package com.reservation.ui;
 
+import com.reservation.constants.UserRole;
 import com.reservation.model.Train;
 import com.reservation.model.User;
-import com.reservation.constants.UserRole;
 import com.reservation.service.TrainService;
 
 import javax.swing.*;
@@ -59,9 +59,7 @@ public class ManageTrainsFrame extends JFrame {
         String[] columns = {
                 "Train ID",
                 "Train Number",
-                "Train Name",
-                "Source",
-                "Destination"
+                "Train Name"
         };
 
         tableModel = new DefaultTableModel(columns, 0) {
@@ -75,7 +73,6 @@ public class ManageTrainsFrame extends JFrame {
         trainTable = new JTable(tableModel);
         trainTable.setSelectionMode(
                 ListSelectionModel.SINGLE_SELECTION);
-
         trainTable.setRowHeight(25);
 
         // Hide Train ID from the UI while retaining it in the table model.
@@ -136,9 +133,7 @@ public class ManageTrainsFrame extends JFrame {
                 tableModel.addRow(new Object[] {
                         train.getTrainId(),
                         train.getTrainNumber(),
-                        train.getTrainName(),
-                        train.getSource(),
-                        train.getDestination()
+                        train.getTrainName()
                 });
             }
 
@@ -153,14 +148,10 @@ public class ManageTrainsFrame extends JFrame {
 
         JTextField numberField = new JTextField();
         JTextField nameField = new JTextField();
-        JTextField sourceField = new JTextField();
-        JTextField destinationField = new JTextField();
 
         Object[] fields = {
                 "Train Number:", numberField,
-                "Train Name:", nameField,
-                "Source:", sourceField,
-                "Destination:", destinationField
+                "Train Name:", nameField
         };
 
         int choice = JOptionPane.showConfirmDialog(
@@ -191,9 +182,7 @@ public class ManageTrainsFrame extends JFrame {
 
             boolean added = trainService.addTrain(
                     numberField.getText(),
-                    nameField.getText(),
-                    sourceField.getText(),
-                    destinationField.getText());
+                    nameField.getText());
 
             if (added) {
 
@@ -248,17 +237,9 @@ public class ManageTrainsFrame extends JFrame {
         JTextField nameField = new JTextField(
                 tableModel.getValueAt(modelRow, 2).toString());
 
-        JTextField sourceField = new JTextField(
-                tableModel.getValueAt(modelRow, 3).toString());
-
-        JTextField destinationField = new JTextField(
-                tableModel.getValueAt(modelRow, 4).toString());
-
         Object[] fields = {
                 "Train Number:", numberField,
-                "Train Name:", nameField,
-                "Source:", sourceField,
-                "Destination:", destinationField
+                "Train Name:", nameField
         };
 
         int choice = JOptionPane.showConfirmDialog(
@@ -290,9 +271,7 @@ public class ManageTrainsFrame extends JFrame {
             boolean updated = trainService.updateTrain(
                     trainId,
                     numberField.getText(),
-                    nameField.getText(),
-                    sourceField.getText(),
-                    destinationField.getText());
+                    nameField.getText());
 
             if (updated) {
 

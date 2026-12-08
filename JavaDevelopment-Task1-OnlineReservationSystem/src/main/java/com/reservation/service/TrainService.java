@@ -21,16 +21,15 @@ public class TrainService {
             throw new IllegalArgumentException(
                     "Train repository cannot be null.");
         }
+
         this.trainRepository = trainRepository;
     }
 
     public boolean addTrain(
             String trainNumber,
-            String trainName,
-            String source,
-            String destination) throws SQLException {
+            String trainName) throws SQLException {
 
-        validateTrainDetails(trainNumber, trainName, source, destination);
+        validateTrainDetails(trainNumber, trainName);
 
         String normalizedTrainNumber = trainNumber.trim();
 
@@ -41,9 +40,7 @@ public class TrainService {
 
         Train train = new Train(
                 normalizedTrainNumber,
-                trainName.trim(),
-                source.trim(),
-                destination.trim());
+                trainName.trim());
 
         return trainRepository.addTrain(train);
     }
@@ -90,15 +87,13 @@ public class TrainService {
     public boolean updateTrain(
             int trainId,
             String trainNumber,
-            String trainName,
-            String source,
-            String destination) throws SQLException {
+            String trainName) throws SQLException {
 
         if (!ValidationUtil.isValidId(trainId)) {
             throw new IllegalArgumentException("Invalid train ID.");
         }
 
-        validateTrainDetails(trainNumber, trainName, source, destination);
+        validateTrainDetails(trainNumber, trainName);
 
         String normalizedTrainNumber = trainNumber.trim();
 
@@ -111,9 +106,7 @@ public class TrainService {
         Train train = new Train(
                 trainId,
                 normalizedTrainNumber,
-                trainName.trim(),
-                source.trim(),
-                destination.trim());
+                trainName.trim());
 
         return trainRepository.updateTrain(train);
     }
@@ -135,21 +128,12 @@ public class TrainService {
 
     private void validateTrainDetails(
             String trainNumber,
-            String trainName,
-            String source,
-            String destination) {
+            String trainName) {
 
         if (ValidationUtil.isBlank(trainNumber)
-                || ValidationUtil.isBlank(trainName)
-                || ValidationUtil.isBlank(source)
-                || ValidationUtil.isBlank(destination)) {
+                || ValidationUtil.isBlank(trainName)) {
             throw new IllegalArgumentException(
-                    "All train details are required.");
-        }
-
-        if (source.trim().equalsIgnoreCase(destination.trim())) {
-            throw new IllegalArgumentException(
-                    "Source and destination cannot be the same.");
+                    "Train number and train name are required.");
         }
     }
 }

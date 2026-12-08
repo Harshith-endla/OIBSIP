@@ -1,37 +1,88 @@
 
 package com.reservation.model;
 
+import java.math.BigDecimal;
+
 public class Reservation {
 
+    // Core reservation details.
     private int reservationId;
     private String pnr;
     private int userId;
     private int scheduleId;
-    private int scheduleClassId;
+    private int trainClassId;
+    private int boardingStationId;
+    private int destinationStationId;
 
+    private String bookingDate;
+    private int passengerCount;
+    private int distanceKm;
+    private long totalFarePaise;
+    private String status;
+
+    // Additional information populated through database joins.
     private String passengerName;
     private String trainNumber;
     private String trainName;
     private String classType;
-
     private String source;
     private String destination;
-
     private String journeyDate;
     private String departureTime;
     private String arrivalTime;
 
-    private String bookingDate;
-    private int passengerCount;
-    private int totalFare;
-    private String status;
+    // Constructor for creating a new reservation.
+    public Reservation(
+            String pnr,
+            int userId,
+            int scheduleId,
+            int trainClassId,
+            int boardingStationId,
+            int destinationStationId,
+            String bookingDate,
+            int passengerCount,
+            int distanceKm,
+            long totalFarePaise,
+            String status) {
 
+        this(
+                0,
+                pnr,
+                userId,
+                scheduleId,
+                trainClassId,
+                boardingStationId,
+                destinationStationId,
+                bookingDate,
+                passengerCount,
+                distanceKm,
+                totalFarePaise,
+                status,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    // Constructor for retrieving a reservation with display information.
     public Reservation(
             int reservationId,
             String pnr,
             int userId,
             int scheduleId,
-            int scheduleClassId,
+            int trainClassId,
+            int boardingStationId,
+            int destinationStationId,
+            String bookingDate,
+            int passengerCount,
+            int distanceKm,
+            long totalFarePaise,
+            String status,
             String passengerName,
             String trainNumber,
             String trainName,
@@ -40,17 +91,20 @@ public class Reservation {
             String destination,
             String journeyDate,
             String departureTime,
-            String arrivalTime,
-            String bookingDate,
-            int passengerCount,
-            int totalFare,
-            String status) {
+            String arrivalTime) {
 
         this.reservationId = reservationId;
         this.pnr = pnr;
         this.userId = userId;
         this.scheduleId = scheduleId;
-        this.scheduleClassId = scheduleClassId;
+        this.trainClassId = trainClassId;
+        this.boardingStationId = boardingStationId;
+        this.destinationStationId = destinationStationId;
+        this.bookingDate = bookingDate;
+        this.passengerCount = passengerCount;
+        this.distanceKm = distanceKm;
+        this.totalFarePaise = totalFarePaise;
+        this.status = status;
         this.passengerName = passengerName;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
@@ -60,10 +114,6 @@ public class Reservation {
         this.journeyDate = journeyDate;
         this.departureTime = departureTime;
         this.arrivalTime = arrivalTime;
-        this.bookingDate = bookingDate;
-        this.passengerCount = passengerCount;
-        this.totalFare = totalFare;
-        this.status = status;
     }
 
     public int getReservationId() {
@@ -82,8 +132,40 @@ public class Reservation {
         return scheduleId;
     }
 
-    public int getScheduleClassId() {
-        return scheduleClassId;
+    public int getTrainClassId() {
+        return trainClassId;
+    }
+
+    public int getBoardingStationId() {
+        return boardingStationId;
+    }
+
+    public int getDestinationStationId() {
+        return destinationStationId;
+    }
+
+    public String getBookingDate() {
+        return bookingDate;
+    }
+
+    public int getPassengerCount() {
+        return passengerCount;
+    }
+
+    public int getDistanceKm() {
+        return distanceKm;
+    }
+
+    public long getTotalFarePaise() {
+        return totalFarePaise;
+    }
+
+    public BigDecimal getTotalFare() {
+        return BigDecimal.valueOf(totalFarePaise, 2);
+    }
+
+    public String getStatus() {
+        return status;
     }
 
     public String getPassengerName() {
@@ -120,21 +202,5 @@ public class Reservation {
 
     public String getArrivalTime() {
         return arrivalTime;
-    }
-
-    public String getBookingDate() {
-        return bookingDate;
-    }
-
-    public int getPassengerCount() {
-        return passengerCount;
-    }
-
-    public int getTotalFare() {
-        return totalFare;
-    }
-
-    public String getStatus() {
-        return status;
     }
 }

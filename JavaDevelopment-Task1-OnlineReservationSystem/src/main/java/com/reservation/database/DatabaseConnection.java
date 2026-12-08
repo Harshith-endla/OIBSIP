@@ -13,6 +13,10 @@ public class DatabaseConnection {
 
     private static final String DATABASE_URL = loadDatabaseUrl();
 
+    private DatabaseConnection() {
+        // Utility class.
+    }
+
     private static String loadDatabaseUrl() {
 
         Properties properties = new Properties();
@@ -36,7 +40,7 @@ public class DatabaseConnection {
                         "Database URL is missing in application.properties.");
             }
 
-            return databaseUrl;
+            return databaseUrl.trim();
 
         } catch (IOException e) {
 
@@ -53,6 +57,16 @@ public class DatabaseConnection {
 
             // Enable foreign-key enforcement for every connection.
             statement.execute("PRAGMA foreign_keys = ON");
+
+            // Verify that foreign-key enforcement is enabled.
+            try (var result = statement.executeQuery(
+                    "PRAGMA foreign_keys")) {
+
+                if (!result.next() || result.getInt(1) != 1) {
+                    throw new SQLException(
+                            "Unable to enable SQLite foreign-key enforcement.");
+                }
+            }
 
             return connection;
 

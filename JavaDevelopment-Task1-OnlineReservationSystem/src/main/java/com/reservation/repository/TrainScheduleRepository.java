@@ -8,42 +8,58 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 
 public class TrainScheduleRepository {
 
     // Add a new train schedule.
-    public boolean addSchedule(TrainSchedule schedule) throws SQLException {
+    public boolean addSchedule(TrainSchedule schedule)
+            throws SQLException {
 
         String sql = """
-                INSERT INTO Train_Schedules
-                    (train_id, journey_date, departure_time, arrival_time)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO Train_Schedules (
+                    train_id,
+                    service_date,
+                    direction,
+                    departure_datetime,
+                    return_of_schedule_id
+                )
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, schedule.getTrainId());
-            statement.setString(2, schedule.getJourneyDate());
-            statement.setString(3, schedule.getDepartureTime());
-            statement.setString(4, schedule.getArrivalTime());
+            statement.setString(2, schedule.getServiceDate());
+            statement.setString(3, schedule.getDirection());
+            statement.setString(4, schedule.getDepartureDateTime());
+
+            if (schedule.getReturnOfScheduleId() == null) {
+                statement.setNull(5, Types.INTEGER);
+            } else {
+                statement.setInt(
+                        5, schedule.getReturnOfScheduleId());
+            }
 
             return statement.executeUpdate() == 1;
         }
     }
 
-    // Check whether a schedule already exists for a train on a journey date.
-    public boolean existsByTrainIdAndJourneyDate(
+    // Check whether a schedule exists for a train, date and direction.
+    public boolean existsByTrainIdAndServiceDateAndDirection(
             int trainId,
-            String journeyDate) throws SQLException {
+            String serviceDate,
+            String direction) throws SQLException {
 
         String sql = """
                 SELECT 1
                 FROM Train_Schedules
                 WHERE train_id = ?
-                  AND journey_date = ?
+                  AND service_date = ?
+                  AND direction = ?
                 LIMIT 1
                 """;
 
@@ -51,7 +67,8 @@ public class TrainScheduleRepository {
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, trainId);
-            statement.setString(2, journeyDate);
+            statement.setString(2, serviceDate);
+            statement.setString(3, direction);
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next();
@@ -59,18 +76,20 @@ public class TrainScheduleRepository {
         }
     }
 
-    // Check for another schedule on the same train and date,
+    // Check for another schedule with the same train, date and direction,
     // excluding the current schedule during an update.
-    public boolean existsByTrainIdAndJourneyDateExcludingSchedule(
+    public boolean existsByTrainIdAndServiceDateAndDirectionExcludingSchedule(
             int trainId,
-            String journeyDate,
+            String serviceDate,
+            String direction,
             int scheduleId) throws SQLException {
 
         String sql = """
                 SELECT 1
                 FROM Train_Schedules
                 WHERE train_id = ?
-                  AND journey_date = ?
+                  AND service_date = ?
+                  AND direction = ?
                   AND schedule_id != ?
                 LIMIT 1
                 """;
@@ -79,8 +98,9 @@ public class TrainScheduleRepository {
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, trainId);
-            statement.setString(2, journeyDate);
-            statement.setInt(3, scheduleId);
+            statement.setString(2, serviceDate);
+            statement.setString(3, direction);
+            statement.setInt(4, scheduleId);
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next();
@@ -97,17 +117,16 @@ public class TrainScheduleRepository {
                 SELECT
                     ts.schedule_id,
                     ts.train_id,
-                    ts.journey_date,
-                    ts.departure_time,
-                    ts.arrival_time,
+                    ts.service_date,
+                    ts.direction,
+                    ts.departure_datetime,
+                    ts.return_of_schedule_id,
                     t.train_number,
-                    t.train_name,
-                    t.source,
-                    t.destination
+                    t.train_name
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
-                ORDER BY ts.journey_date, ts.departure_time
+                ORDER BY ts.departure_datetime
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -122,7 +141,8 @@ public class TrainScheduleRepository {
         return schedules;
     }
 
-    // Retrieve future schedules that have at least one available class.
+    // Retrieve upcoming schedules for booking.
+    // Class and segment availability must be checked separately.
     public List<TrainSchedule> getAvailableSchedulesForBooking()
             throws SQLException {
 
@@ -132,24 +152,18 @@ public class TrainScheduleRepository {
                 SELECT
                     ts.schedule_id,
                     ts.train_id,
-                    ts.journey_date,
-                    ts.departure_time,
-                    ts.arrival_time,
+                    ts.service_date,
+                    ts.direction,
+                    ts.departure_datetime,
+                    ts.return_of_schedule_id,
                     t.train_number,
-                    t.train_name,
-                    t.source,
-                    t.destination
+                    t.train_name
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
-                WHERE ts.journey_date >= date('now', 'localtime')
-                  AND EXISTS (
-                      SELECT 1
-                      FROM Train_Schedule_Classes tsc
-                      WHERE tsc.schedule_id = ts.schedule_id
-                        AND tsc.available_seats > 0
-                  )
-                ORDER BY ts.journey_date, ts.departure_time
+                WHERE datetime(ts.departure_datetime)
+                      >= datetime('now', 'localtime')
+                ORDER BY ts.departure_datetime
                 """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -165,19 +179,19 @@ public class TrainScheduleRepository {
     }
 
     // Find a schedule using its ID.
-    public TrainSchedule getScheduleById(int scheduleId) throws SQLException {
+    public TrainSchedule getScheduleById(int scheduleId)
+            throws SQLException {
 
         String sql = """
                 SELECT
                     ts.schedule_id,
                     ts.train_id,
-                    ts.journey_date,
-                    ts.departure_time,
-                    ts.arrival_time,
+                    ts.service_date,
+                    ts.direction,
+                    ts.departure_datetime,
+                    ts.return_of_schedule_id,
                     t.train_number,
-                    t.train_name,
-                    t.source,
-                    t.destination
+                    t.train_name
                 FROM Train_Schedules ts
                 INNER JOIN Trains t
                     ON ts.train_id = t.train_id
@@ -201,14 +215,16 @@ public class TrainScheduleRepository {
     }
 
     // Update an existing train schedule.
-    public boolean updateSchedule(TrainSchedule schedule) throws SQLException {
+    public boolean updateSchedule(TrainSchedule schedule)
+            throws SQLException {
 
         String sql = """
                 UPDATE Train_Schedules
                 SET train_id = ?,
-                    journey_date = ?,
-                    departure_time = ?,
-                    arrival_time = ?
+                    service_date = ?,
+                    direction = ?,
+                    departure_datetime = ?,
+                    return_of_schedule_id = ?
                 WHERE schedule_id = ?
                 """;
 
@@ -216,17 +232,26 @@ public class TrainScheduleRepository {
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, schedule.getTrainId());
-            statement.setString(2, schedule.getJourneyDate());
-            statement.setString(3, schedule.getDepartureTime());
-            statement.setString(4, schedule.getArrivalTime());
-            statement.setInt(5, schedule.getScheduleId());
+            statement.setString(2, schedule.getServiceDate());
+            statement.setString(3, schedule.getDirection());
+            statement.setString(4, schedule.getDepartureDateTime());
+
+            if (schedule.getReturnOfScheduleId() == null) {
+                statement.setNull(5, Types.INTEGER);
+            } else {
+                statement.setInt(
+                        5, schedule.getReturnOfScheduleId());
+            }
+
+            statement.setInt(6, schedule.getScheduleId());
 
             return statement.executeUpdate() == 1;
         }
     }
 
     // Delete a schedule using its ID.
-    public boolean deleteSchedule(int scheduleId) throws SQLException {
+    public boolean deleteSchedule(int scheduleId)
+            throws SQLException {
 
         String sql = """
                 DELETE FROM Train_Schedules
@@ -246,15 +271,18 @@ public class TrainScheduleRepository {
     private TrainSchedule mapSchedule(ResultSet resultSet)
             throws SQLException {
 
+        int returnScheduleId = resultSet.getInt("return_of_schedule_id");
+
+        Integer returnOfScheduleId = resultSet.wasNull() ? null : returnScheduleId;
+
         return new TrainSchedule(
                 resultSet.getInt("schedule_id"),
                 resultSet.getInt("train_id"),
                 resultSet.getString("train_number"),
                 resultSet.getString("train_name"),
-                resultSet.getString("source"),
-                resultSet.getString("destination"),
-                resultSet.getString("journey_date"),
-                resultSet.getString("departure_time"),
-                resultSet.getString("arrival_time"));
+                resultSet.getString("service_date"),
+                resultSet.getString("direction"),
+                resultSet.getString("departure_datetime"),
+                returnOfScheduleId);
     }
 }

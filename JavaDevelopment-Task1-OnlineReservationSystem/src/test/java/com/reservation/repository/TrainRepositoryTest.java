@@ -20,150 +20,146 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TrainRepositoryTest {
 
-    private TrainRepository trainRepository;
-    private final List<String> createdTrainNumbers = new ArrayList<>();
+        private TrainRepository trainRepository;
+        private final List<String> createdTrainNumbers = new ArrayList<>();
 
-    @BeforeEach
-    void setUp() throws SQLException {
+        @BeforeEach
+        void setUp() throws SQLException {
 
-        DatabaseSchema.createTables();
+                DatabaseSchema.createTables();
 
-        trainRepository = new TrainRepository();
-    }
-
-    @AfterEach
-    void tearDown() throws SQLException {
-
-        try (Connection connection = DatabaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM Trains WHERE train_number = ?")) {
-
-            for (String trainNumber : createdTrainNumbers) {
-
-                statement.setString(1, trainNumber);
-                statement.executeUpdate();
-            }
+                trainRepository = new TrainRepository();
         }
-    }
 
-    @Test
-    void shouldAddTrainSuccessfully() throws Exception {
+        @AfterEach
+        void tearDown() throws SQLException {
 
-        Train train = createTrain();
+                try (Connection connection = DatabaseConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(
+                                                "DELETE FROM Trains WHERE train_number = ?")) {
 
-        boolean added = trainRepository.addTrain(train);
+                        for (String trainNumber : createdTrainNumbers) {
 
-        assertTrue(added);
-        assertTrue(
-                trainRepository.existsByTrainNumber(
-                        train.getTrainNumber()));
-    }
+                                statement.setString(1, trainNumber);
+                                statement.executeUpdate();
+                        }
+                }
+        }
 
-    @Test
-    void shouldDetectExistingTrainNumber() throws Exception {
+        @Test
+        void shouldAddTrainSuccessfully() throws Exception {
 
-        Train train = createTrain();
+                Train train = createTrain();
 
-        trainRepository.addTrain(train);
+                boolean added = trainRepository.addTrain(train);
 
-        assertTrue(
-                trainRepository.existsByTrainNumber(
-                        train.getTrainNumber()));
-    }
+                assertTrue(added);
+                assertTrue(
+                                trainRepository.existsByTrainNumber(
+                                                train.getTrainNumber()));
+        }
 
-    @Test
-    void shouldReturnFalseForNonExistingTrainNumber()
-            throws Exception {
+        @Test
+        void shouldDetectExistingTrainNumber() throws Exception {
 
-        String trainNumber = generateTrainNumber();
+                Train train = createTrain();
 
-        assertFalse(
-                trainRepository.existsByTrainNumber(trainNumber));
-    }
+                trainRepository.addTrain(train);
 
-    @Test
-    void shouldDetectTrainNumberUsedByAnotherTrain()
-            throws Exception {
+                assertTrue(
+                                trainRepository.existsByTrainNumber(
+                                                train.getTrainNumber()));
+        }
 
-        Train firstTrain = createTrain();
-        Train secondTrain = createTrain();
+        @Test
+        void shouldReturnFalseForNonExistingTrainNumber()
+                        throws Exception {
 
-        trainRepository.addTrain(firstTrain);
-        trainRepository.addTrain(secondTrain);
+                String trainNumber = generateTrainNumber();
 
-        int secondTrainId = trainRepository.getAllTrains()
-                .stream()
-                .filter(train -> train.getTrainNumber()
-                        .equals(secondTrain.getTrainNumber()))
-                .findFirst()
-                .orElseThrow()
-                .getTrainId();
+                assertFalse(
+                                trainRepository.existsByTrainNumber(trainNumber));
+        }
 
-        assertTrue(
-                trainRepository.existsByTrainNumberExcludingTrainId(
-                        firstTrain.getTrainNumber(),
-                        secondTrainId));
-    }
+        @Test
+        void shouldDetectTrainNumberUsedByAnotherTrain()
+                        throws Exception {
 
-    @Test
-    void shouldAllowTrainToRetainItsOwnNumber()
-            throws Exception {
+                Train firstTrain = createTrain();
+                Train secondTrain = createTrain();
 
-        Train train = createTrain();
+                trainRepository.addTrain(firstTrain);
+                trainRepository.addTrain(secondTrain);
 
-        trainRepository.addTrain(train);
+                int secondTrainId = trainRepository.getAllTrains()
+                                .stream()
+                                .filter(train -> train.getTrainNumber()
+                                                .equals(secondTrain.getTrainNumber()))
+                                .findFirst()
+                                .orElseThrow()
+                                .getTrainId();
 
-        int trainId = trainRepository.getAllTrains()
-                .stream()
-                .filter(existingTrain -> existingTrain.getTrainNumber()
-                        .equals(train.getTrainNumber()))
-                .findFirst()
-                .orElseThrow()
-                .getTrainId();
+                assertTrue(
+                                trainRepository.existsByTrainNumberExcludingTrainId(
+                                                firstTrain.getTrainNumber(),
+                                                secondTrainId));
+        }
 
-        assertFalse(
-                trainRepository.existsByTrainNumberExcludingTrainId(
-                        train.getTrainNumber(),
-                        trainId));
-    }
+        @Test
+        void shouldAllowTrainToRetainItsOwnNumber()
+                        throws Exception {
 
-    @Test
-    void shouldRejectDuplicateTrainNumberAtDatabaseLevel()
-            throws Exception {
+                Train train = createTrain();
 
-        Train firstTrain = createTrain();
-        trainRepository.addTrain(firstTrain);
+                trainRepository.addTrain(train);
 
-        Train duplicateTrain = new Train(
-                firstTrain.getTrainNumber(),
-                "Duplicate Train",
-                "Hyderabad",
-                "Bengaluru");
+                int trainId = trainRepository.getAllTrains()
+                                .stream()
+                                .filter(existingTrain -> existingTrain.getTrainNumber()
+                                                .equals(train.getTrainNumber()))
+                                .findFirst()
+                                .orElseThrow()
+                                .getTrainId();
 
-        assertThrows(
-                SQLException.class,
-                () -> trainRepository.addTrain(duplicateTrain));
-    }
+                assertFalse(
+                                trainRepository.existsByTrainNumberExcludingTrainId(
+                                                train.getTrainNumber(),
+                                                trainId));
+        }
 
-    // Creates a train with a unique test number.
-    private Train createTrain() {
+        @Test
+        void shouldRejectDuplicateTrainNumberAtDatabaseLevel()
+                        throws Exception {
 
-        String trainNumber = generateTrainNumber();
+                Train firstTrain = createTrain();
+                trainRepository.addTrain(firstTrain);
 
-        createdTrainNumbers.add(trainNumber);
+                Train duplicateTrain = new Train(
+                                firstTrain.getTrainNumber(),
+                                "Duplicate Train");
 
-        return new Train(
-                trainNumber,
-                "Test Express",
-                "Hyderabad",
-                "Chennai");
-    }
+                assertThrows(
+                                SQLException.class,
+                                () -> trainRepository.addTrain(duplicateTrain));
+        }
 
-    // Generates a unique train number for each test record.
-    private String generateTrainNumber() {
+        // Creates a train with a unique test number.
+        private Train createTrain() {
 
-        return "TEST-" + UUID.randomUUID()
-                .toString()
-                .substring(0, 8);
-    }
+                String trainNumber = generateTrainNumber();
+
+                createdTrainNumbers.add(trainNumber);
+
+                return new Train(
+                                trainNumber,
+                                "Test Express");
+        }
+
+        // Generates a unique train number for each test record.
+        private String generateTrainNumber() {
+
+                return "TEST-" + UUID.randomUUID()
+                                .toString()
+                                .substring(0, 8);
+        }
 }

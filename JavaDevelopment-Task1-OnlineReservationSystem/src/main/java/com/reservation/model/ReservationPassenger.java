@@ -6,18 +6,19 @@ public class ReservationPassenger {
     private int passengerId;
     private int reservationId;
     private int scheduleId;
-    private int scheduleClassId;
+    private int trainClassId;
 
     private String passengerName;
     private String dateOfBirth;
     private String gender;
     private String seatNumber;
 
+    // Constructor for creating and retrieving passenger details.
     public ReservationPassenger(
             int passengerId,
             int reservationId,
             int scheduleId,
-            int scheduleClassId,
+            int trainClassId,
             String passengerName,
             String dateOfBirth,
             String gender,
@@ -26,7 +27,7 @@ public class ReservationPassenger {
         this.passengerId = passengerId;
         this.reservationId = reservationId;
         this.scheduleId = scheduleId;
-        this.scheduleClassId = scheduleClassId;
+        this.trainClassId = trainClassId;
         this.passengerName = passengerName;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
@@ -45,8 +46,13 @@ public class ReservationPassenger {
         return scheduleId;
     }
 
+    public int getTrainClassId() {
+        return trainClassId;
+    }
+
+    // Temporary compatibility method for existing UI code.
     public int getScheduleClassId() {
-        return scheduleClassId;
+        return trainClassId;
     }
 
     public String getPassengerName() {

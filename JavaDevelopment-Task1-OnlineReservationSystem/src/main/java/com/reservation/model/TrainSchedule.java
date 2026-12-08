@@ -7,55 +7,29 @@ public class TrainSchedule {
     private int trainId;
     private String trainNumber;
     private String trainName;
-    private String source;
-    private String destination;
-    private String journeyDate;
-    private String departureTime;
-    private String arrivalTime;
+    private String serviceDate;
+    private String direction;
+    private String departureDateTime;
+    private Integer returnOfScheduleId;
 
-    // Constructor with station details.
     public TrainSchedule(
             int scheduleId,
             int trainId,
             String trainNumber,
             String trainName,
-            String source,
-            String destination,
-            String journeyDate,
-            String departureTime,
-            String arrivalTime) {
+            String serviceDate,
+            String direction,
+            String departureDateTime,
+            Integer returnOfScheduleId) {
 
         this.scheduleId = scheduleId;
         this.trainId = trainId;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
-        this.source = source;
-        this.destination = destination;
-        this.journeyDate = journeyDate;
-        this.departureTime = departureTime;
-        this.arrivalTime = arrivalTime;
-    }
-
-    // Backward-compatible constructor.
-    public TrainSchedule(
-            int scheduleId,
-            int trainId,
-            String trainNumber,
-            String trainName,
-            String journeyDate,
-            String departureTime,
-            String arrivalTime) {
-
-        this(
-                scheduleId,
-                trainId,
-                trainNumber,
-                trainName,
-                null,
-                null,
-                journeyDate,
-                departureTime,
-                arrivalTime);
+        this.serviceDate = serviceDate;
+        this.direction = direction;
+        this.departureDateTime = departureDateTime;
+        this.returnOfScheduleId = returnOfScheduleId;
     }
 
     public int getScheduleId() {
@@ -74,31 +48,28 @@ public class TrainSchedule {
         return trainName;
     }
 
-    public String getSource() {
-        return source;
+    public String getServiceDate() {
+        return serviceDate;
     }
 
-    public String getDestination() {
-        return destination;
+    public String getDirection() {
+        return direction;
     }
 
-    public String getJourneyDate() {
-        return journeyDate;
+    public String getDepartureDateTime() {
+        return departureDateTime;
     }
 
-    public String getDepartureTime() {
-        return departureTime;
-    }
-
-    public String getArrivalTime() {
-        return arrivalTime;
+    public Integer getReturnOfScheduleId() {
+        return returnOfScheduleId;
     }
 
     @Override
     public String toString() {
+
         return trainNumber + " - " + trainName
-                + " | " + source + " to " + destination
-                + " | " + journeyDate
-                + " | " + departureTime + " - " + arrivalTime;
+                + " | " + direction
+                + " | " + serviceDate
+                + " | " + departureDateTime;
     }
 }

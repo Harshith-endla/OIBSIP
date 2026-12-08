@@ -9,7 +9,7 @@ import com.reservation.util.ValidationUtil;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -20,8 +20,10 @@ public class TrainScheduleService {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("uuuu-MM-dd")
             .withResolverStyle(ResolverStyle.STRICT);
 
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
-            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+
+    private static final String OUTBOUND = "OUTBOUND";
+    private static final String RETURN = "RETURN";
 
     private final TrainScheduleRepository scheduleRepository;
     private final TrainRepository trainRepository;
@@ -51,15 +53,17 @@ public class TrainScheduleService {
     // Add a new train schedule after validation.
     public boolean addSchedule(
             int trainId,
-            String journeyDate,
-            String departureTime,
-            String arrivalTime) throws SQLException {
+            String serviceDate,
+            String direction,
+            String departureDateTime,
+            Integer returnOfScheduleId) throws SQLException {
 
-        validateScheduleDetails(
+        String formattedDirection = validateScheduleDetails(
                 trainId,
-                journeyDate,
-                departureTime,
-                arrivalTime);
+                serviceDate,
+                direction,
+                departureDateTime,
+                returnOfScheduleId);
 
         Train train = trainRepository.getTrainById(trainId);
 
@@ -68,15 +72,21 @@ public class TrainScheduleService {
                     "Selected train does not exist.");
         }
 
-        String formattedJourneyDate = journeyDate.trim();
+        String formattedServiceDate = serviceDate.trim();
 
-        // Prevent duplicate schedules for the same train and journey date.
-        if (scheduleRepository.existsByTrainIdAndJourneyDate(
+        validateReturnReference(
                 trainId,
-                formattedJourneyDate)) {
+                formattedDirection,
+                returnOfScheduleId,
+                null);
+
+        if (scheduleRepository.existsByTrainIdAndServiceDateAndDirection(
+                trainId,
+                formattedServiceDate,
+                formattedDirection)) {
 
             throw new IllegalArgumentException(
-                    "A schedule for this train already exists on the selected journey date.");
+                    "A schedule for this train, date and direction already exists.");
         }
 
         TrainSchedule schedule = new TrainSchedule(
@@ -84,19 +94,23 @@ public class TrainScheduleService {
                 trainId,
                 train.getTrainNumber(),
                 train.getTrainName(),
-                formattedJourneyDate,
-                departureTime.trim(),
-                arrivalTime.trim());
+                formattedServiceDate,
+                formattedDirection,
+                departureDateTime.trim(),
+                returnOfScheduleId);
 
         return scheduleRepository.addSchedule(schedule);
     }
 
     // Retrieve all train schedules.
-    public List<TrainSchedule> getAllSchedules() throws SQLException {
+    public List<TrainSchedule> getAllSchedules()
+            throws SQLException {
+
         return scheduleRepository.getAllSchedules();
     }
 
-    // Retrieve future schedules with at least one available class.
+    // Retrieve upcoming schedules for booking.
+    // Seat availability must be checked separately.
     public List<TrainSchedule> getAvailableSchedulesForBooking()
             throws SQLException {
 
@@ -119,20 +133,22 @@ public class TrainScheduleService {
     public boolean updateSchedule(
             int scheduleId,
             int trainId,
-            String journeyDate,
-            String departureTime,
-            String arrivalTime) throws SQLException {
+            String serviceDate,
+            String direction,
+            String departureDateTime,
+            Integer returnOfScheduleId) throws SQLException {
 
         if (!ValidationUtil.isValidId(scheduleId)) {
             throw new IllegalArgumentException(
                     "Invalid schedule ID.");
         }
 
-        validateScheduleDetails(
+        String formattedDirection = validateScheduleDetails(
                 trainId,
-                journeyDate,
-                departureTime,
-                arrivalTime);
+                serviceDate,
+                direction,
+                departureDateTime,
+                returnOfScheduleId);
 
         TrainSchedule existingSchedule = scheduleRepository.getScheduleById(scheduleId);
 
@@ -148,16 +164,23 @@ public class TrainScheduleService {
                     "Selected train does not exist.");
         }
 
-        String formattedJourneyDate = journeyDate.trim();
-
-        // Prevent conflicts with another schedule during an update.
-        if (scheduleRepository.existsByTrainIdAndJourneyDateExcludingSchedule(
+        validateReturnReference(
                 trainId,
-                formattedJourneyDate,
-                scheduleId)) {
+                formattedDirection,
+                returnOfScheduleId,
+                scheduleId);
+
+        String formattedServiceDate = serviceDate.trim();
+
+        if (scheduleRepository
+                .existsByTrainIdAndServiceDateAndDirectionExcludingSchedule(
+                        trainId,
+                        formattedServiceDate,
+                        formattedDirection,
+                        scheduleId)) {
 
             throw new IllegalArgumentException(
-                    "Another schedule for this train already exists on the selected journey date.");
+                    "Another schedule for this train, date and direction already exists.");
         }
 
         TrainSchedule updatedSchedule = new TrainSchedule(
@@ -165,15 +188,17 @@ public class TrainScheduleService {
                 trainId,
                 train.getTrainNumber(),
                 train.getTrainName(),
-                formattedJourneyDate,
-                departureTime.trim(),
-                arrivalTime.trim());
+                formattedServiceDate,
+                formattedDirection,
+                departureDateTime.trim(),
+                returnOfScheduleId);
 
         return scheduleRepository.updateSchedule(updatedSchedule);
     }
 
     // Delete a schedule.
-    public boolean deleteSchedule(int scheduleId) throws SQLException {
+    public boolean deleteSchedule(int scheduleId)
+            throws SQLException {
 
         if (!ValidationUtil.isValidId(scheduleId)) {
             throw new IllegalArgumentException(
@@ -190,50 +215,124 @@ public class TrainScheduleService {
         return scheduleRepository.deleteSchedule(scheduleId);
     }
 
-    // Validate schedule information.
-    private void validateScheduleDetails(
+    // Validate schedule details.
+    private String validateScheduleDetails(
             int trainId,
-            String journeyDate,
-            String departureTime,
-            String arrivalTime) {
+            String serviceDate,
+            String direction,
+            String departureDateTime,
+            Integer returnOfScheduleId) {
 
         if (!ValidationUtil.isValidId(trainId)) {
             throw new IllegalArgumentException(
                     "Please select a valid train.");
         }
 
-        if (ValidationUtil.isBlank(journeyDate)
-                || ValidationUtil.isBlank(departureTime)
-                || ValidationUtil.isBlank(arrivalTime)) {
+        if (ValidationUtil.isBlank(serviceDate)
+                || ValidationUtil.isBlank(direction)
+                || ValidationUtil.isBlank(departureDateTime)) {
 
             throw new IllegalArgumentException(
-                    "Journey date and both timings are required.");
+                    "Service date, direction and departure date-time are required.");
         }
 
-        validateDate(journeyDate.trim());
-        validateTime(departureTime.trim(), "Departure");
-        validateTime(arrivalTime.trim(), "Arrival");
+        validateDate(serviceDate.trim());
+
+        validateDateTime(
+                departureDateTime.trim(),
+                serviceDate.trim());
+
+        String formattedDirection = direction.trim().toUpperCase();
+
+        if (!OUTBOUND.equals(formattedDirection)
+                && !RETURN.equals(formattedDirection)) {
+
+            throw new IllegalArgumentException(
+                    "Direction must be OUTBOUND or RETURN.");
+        }
+
+        if (OUTBOUND.equals(formattedDirection)
+                && returnOfScheduleId != null) {
+
+            throw new IllegalArgumentException(
+                    "An OUTBOUND schedule cannot reference a return schedule.");
+        }
+
+        if (RETURN.equals(formattedDirection)
+                && (returnOfScheduleId == null
+                        || !ValidationUtil.isValidId(returnOfScheduleId))) {
+
+            throw new IllegalArgumentException(
+                    "A RETURN schedule must reference a valid outbound schedule.");
+        }
+
+        return formattedDirection;
     }
 
-    // Validate the exact date format (yyyy-MM-dd) and calendar date.
-    private void validateDate(String journeyDate) {
+    // Validate the service date.
+    private void validateDate(String serviceDate) {
 
         try {
-            LocalDate.parse(journeyDate, DATE_FORMATTER);
+            LocalDate.parse(serviceDate, DATE_FORMATTER);
         } catch (DateTimeParseException exception) {
             throw new IllegalArgumentException(
-                    "Journey date must be a valid date in yyyy-MM-dd format.");
+                    "Service date must be a valid date in yyyy-MM-dd format.");
         }
     }
 
-    // Validate the exact 24-hour time format (HH:mm).
-    private void validateTime(String time, String fieldName) {
+    // Validate ISO local date-time and ensure its date matches serviceDate.
+    private void validateDateTime(
+            String departureDateTime,
+            String serviceDate) {
 
         try {
-            LocalTime.parse(time, TIME_FORMATTER);
+            LocalDateTime parsedDateTime = LocalDateTime.parse(
+                    departureDateTime,
+                    DATE_TIME_FORMATTER);
+
+            LocalDate parsedServiceDate = LocalDate.parse(serviceDate, DATE_FORMATTER);
+
+            if (!parsedDateTime.toLocalDate().equals(parsedServiceDate)) {
+                throw new IllegalArgumentException(
+                        "Departure date-time must match the service date.");
+            }
+
         } catch (DateTimeParseException exception) {
             throw new IllegalArgumentException(
-                    fieldName + " time must be a valid time in HH:mm format.");
+                    "Departure date-time must use ISO format, "
+                            + "for example 2026-12-08T08:30:00.");
+        }
+    }
+
+    // Verify that a RETURN schedule references an outbound schedule
+    // belonging to the same train.
+    private void validateReturnReference(
+            int trainId,
+            String direction,
+            Integer returnOfScheduleId,
+            Integer currentScheduleId) throws SQLException {
+
+        if (!RETURN.equals(direction)) {
+            return;
+        }
+
+        if (returnOfScheduleId == null
+                || (currentScheduleId != null
+                        && returnOfScheduleId.equals(currentScheduleId))) {
+
+            throw new IllegalArgumentException(
+                    "Invalid outbound schedule reference.");
+        }
+
+        TrainSchedule outboundSchedule = scheduleRepository.getScheduleById(returnOfScheduleId);
+
+        if (outboundSchedule == null
+                || !OUTBOUND.equals(outboundSchedule.getDirection())
+                || outboundSchedule.getTrainId() != trainId) {
+
+            throw new IllegalArgumentException(
+                    "The selected return schedule must reference "
+                            + "an existing OUTBOUND schedule for the same train.");
         }
     }
 }
