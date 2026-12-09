@@ -1,8 +1,6 @@
-
 package com.reservation.database;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -174,10 +172,6 @@ public class DatabaseSchema {
                 )
                 """);
 
-        // Migrate existing databases that were created before
-        // return_of_schedule_id was added to Train_Schedules.
-        ensureReturnOfScheduleIdColumn(statement);
-
         statement.execute("""
                 CREATE UNIQUE INDEX IF NOT EXISTS
                     idx_unique_return_schedule
@@ -208,36 +202,6 @@ public class DatabaseSchema {
                         REFERENCES Stations(station_id)
                 )
                 """);
-    }
-
-    // Adds return_of_schedule_id to older databases when it is missing.
-    private static void ensureReturnOfScheduleIdColumn(Statement statement)
-            throws SQLException {
-
-        boolean columnExists = false;
-
-        try (ResultSet resultSet = statement.executeQuery(
-                "PRAGMA table_info(Train_Schedules)")) {
-
-            while (resultSet.next()) {
-
-                if ("return_of_schedule_id".equalsIgnoreCase(
-                        resultSet.getString("name"))) {
-
-                    columnExists = true;
-                    break;
-                }
-            }
-        }
-
-        if (!columnExists) {
-
-            statement.execute("""
-                    ALTER TABLE Train_Schedules
-                    ADD COLUMN return_of_schedule_id INTEGER
-                        REFERENCES Train_Schedules(schedule_id)
-                    """);
-        }
     }
 
     private static void createReservationTables(Statement statement)
