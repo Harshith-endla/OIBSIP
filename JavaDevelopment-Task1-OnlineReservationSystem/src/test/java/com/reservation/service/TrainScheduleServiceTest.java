@@ -33,17 +33,19 @@ class TrainScheduleServiceTest {
         }
 
         @Test
-        void shouldAddScheduleWithValidDateAndTime() throws Exception {
+        void shouldAddScheduleWithValidDateAndDateTime() throws Exception {
 
                 Train train = new Train(
                                 1,
                                 "12345",
-                                "Test Express",
-                                "Hyderabad",
-                                "Chennai");
+                                "Test Express");
 
                 when(trainRepository.getTrainById(1))
                                 .thenReturn(train);
+
+                when(scheduleRepository.existsByTrainIdAndServiceDateAndDirection(
+                                1, "2026-12-01", "OUTBOUND"))
+                                .thenReturn(false);
 
                 when(scheduleRepository.addSchedule(any(TrainSchedule.class)))
                                 .thenReturn(true);
@@ -51,8 +53,9 @@ class TrainScheduleServiceTest {
                 boolean added = scheduleService.addSchedule(
                                 1,
                                 "2026-12-01",
-                                "10:30",
-                                "18:45");
+                                "OUTBOUND",
+                                "2026-12-01T10:30:00",
+                                null);
 
                 assertTrue(added);
 
@@ -62,9 +65,12 @@ class TrainScheduleServiceTest {
 
                 TrainSchedule savedSchedule = captor.getValue();
 
-                assertEquals("2026-12-01", savedSchedule.getJourneyDate());
-                assertEquals("10:30", savedSchedule.getDepartureTime());
-                assertEquals("18:45", savedSchedule.getArrivalTime());
+                assertEquals("2026-12-01", savedSchedule.getServiceDate());
+                assertEquals("OUTBOUND", savedSchedule.getDirection());
+                assertEquals(
+                                "2026-12-01T10:30:00",
+                                savedSchedule.getDepartureDateTime());
+                assertNull(savedSchedule.getReturnOfScheduleId());
         }
 
         @Test
@@ -75,8 +81,9 @@ class TrainScheduleServiceTest {
                                 () -> scheduleService.addSchedule(
                                                 1,
                                                 "2026-02-30",
-                                                "10:30",
-                                                "18:45"));
+                                                "OUTBOUND",
+                                                "2026-02-30T10:30:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
@@ -89,56 +96,75 @@ class TrainScheduleServiceTest {
                                 () -> scheduleService.addSchedule(
                                                 1,
                                                 "01-12-2026",
+                                                "OUTBOUND",
+                                                "2026-12-01T10:30:00",
+                                                null));
+
+                verifyNoInteractions(trainRepository, scheduleRepository);
+        }
+
+        @Test
+        void shouldRejectInvalidDateTime() {
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> scheduleService.addSchedule(
+                                                1,
+                                                "2026-12-01",
+                                                "OUTBOUND",
+                                                "2026-12-01T25:70:00",
+                                                null));
+
+                verifyNoInteractions(trainRepository, scheduleRepository);
+        }
+
+        @Test
+        void shouldRejectIncorrectDateTimeFormat() {
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> scheduleService.addSchedule(
+                                                1,
+                                                "2026-12-01",
+                                                "OUTBOUND",
                                                 "10:30",
-                                                "18:45"));
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
 
         @Test
-        void shouldRejectInvalidTime() {
+        void shouldRejectDepartureDateTimeWithDifferentServiceDate() {
 
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> scheduleService.addSchedule(
                                                 1,
                                                 "2026-12-01",
-                                                "25:70",
-                                                "18:45"));
+                                                "OUTBOUND",
+                                                "2026-12-02T10:30:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
 
         @Test
-        void shouldRejectTimeContainingSeconds() {
-
-                assertThrows(
-                                IllegalArgumentException.class,
-                                () -> scheduleService.addSchedule(
-                                                1,
-                                                "2026-12-01",
-                                                "10:30:45",
-                                                "18:45"));
-
-                verifyNoInteractions(trainRepository, scheduleRepository);
-        }
-
-        @Test
-        void shouldRejectBlankJourneyDate() {
+        void shouldRejectBlankServiceDate() {
 
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> scheduleService.addSchedule(
                                                 1,
                                                 " ",
-                                                "10:30",
-                                                "18:45"));
+                                                "OUTBOUND",
+                                                "2026-12-01T10:30:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
 
         @Test
-        void shouldRejectBlankDepartureTime() {
+        void shouldRejectBlankDirection() {
 
                 assertThrows(
                                 IllegalArgumentException.class,
@@ -146,21 +172,68 @@ class TrainScheduleServiceTest {
                                                 1,
                                                 "2026-12-01",
                                                 " ",
-                                                "18:45"));
+                                                "2026-12-01T10:30:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
 
         @Test
-        void shouldRejectBlankArrivalTime() {
+        void shouldRejectBlankDepartureDateTime() {
 
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> scheduleService.addSchedule(
                                                 1,
                                                 "2026-12-01",
-                                                "10:30",
-                                                " "));
+                                                "OUTBOUND",
+                                                " ",
+                                                null));
+
+                verifyNoInteractions(trainRepository, scheduleRepository);
+        }
+
+        @Test
+        void shouldRejectInvalidDirection() {
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> scheduleService.addSchedule(
+                                                1,
+                                                "2026-12-01",
+                                                "ONE_WAY",
+                                                "2026-12-01T10:30:00",
+                                                null));
+
+                verifyNoInteractions(trainRepository, scheduleRepository);
+        }
+
+        @Test
+        void shouldRejectOutboundScheduleWithReturnReference() {
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> scheduleService.addSchedule(
+                                                1,
+                                                "2026-12-01",
+                                                "OUTBOUND",
+                                                "2026-12-01T10:30:00",
+                                                5));
+
+                verifyNoInteractions(trainRepository, scheduleRepository);
+        }
+
+        @Test
+        void shouldRejectReturnScheduleWithoutOutboundReference() {
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> scheduleService.addSchedule(
+                                                1,
+                                                "2026-12-01",
+                                                "RETURN",
+                                                "2026-12-01T18:45:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }
@@ -174,8 +247,9 @@ class TrainScheduleServiceTest {
                                                 1,
                                                 1,
                                                 "2026-02-30",
-                                                "10:30",
-                                                "18:45"));
+                                                "OUTBOUND",
+                                                "2026-02-30T10:30:00",
+                                                null));
 
                 verifyNoInteractions(trainRepository, scheduleRepository);
         }

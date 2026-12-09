@@ -43,6 +43,8 @@ public class DatabaseSchema {
     private static void createUserAndTrainTables(Statement statement)
             throws SQLException {
 
+        // Stores registered users and administrators with their login credentials and
+        // roles.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Users (
                     user_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,6 +57,7 @@ public class DatabaseSchema {
                 )
                 """);
 
+        // Stores the basic identity and details of each train.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Trains (
                     train_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,6 +66,8 @@ public class DatabaseSchema {
                 )
                 """);
 
+        // Defines the travel classes, seat capacity and fare rate available on each
+        // train.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Train_Classes (
                     train_class_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -83,6 +88,7 @@ public class DatabaseSchema {
                 )
                 """.formatted(CLASS_TYPE_CHECK));
 
+        // Stores the individual physical seats configured for each train class.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Train_Class_Seats (
                     train_class_seat_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +108,7 @@ public class DatabaseSchema {
     private static void createRouteTables(Statement statement)
             throws SQLException {
 
+        // Stores railway station codes and station names.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Stations (
                     station_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -110,6 +117,7 @@ public class DatabaseSchema {
                 )
                 """);
 
+        // Defines the ordered stations and distances along each train's fixed route.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Train_Route_Stations (
                     train_route_station_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,6 +144,8 @@ public class DatabaseSchema {
     private static void createScheduleTables(Statement statement)
             throws SQLException {
 
+        // Stores individual train journeys, including service date, direction and
+        // departure date-time.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Train_Schedules (
                     schedule_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -175,6 +185,8 @@ public class DatabaseSchema {
                 WHERE return_of_schedule_id IS NOT NULL
                 """);
 
+        // Stores the station sequence and arrival/departure date-times for each
+        // scheduled journey.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Schedule_Stops (
                     schedule_stop_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -204,7 +216,8 @@ public class DatabaseSchema {
 
         boolean columnExists = false;
 
-        try (ResultSet resultSet = statement.executeQuery("PRAGMA table_info(Train_Schedules)")) {
+        try (ResultSet resultSet = statement.executeQuery(
+                "PRAGMA table_info(Train_Schedules)")) {
 
             while (resultSet.next()) {
 
@@ -230,6 +243,8 @@ public class DatabaseSchema {
     private static void createReservationTables(Statement statement)
             throws SQLException {
 
+        // Stores ticket bookings, selected journey details, passenger count and total
+        // fare.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Reservations (
                     reservation_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -266,6 +281,8 @@ public class DatabaseSchema {
                 )
                 """);
 
+        // Stores the personal travel details of passengers included in each
+        // reservation.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Reservation_Passengers (
                     passenger_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -281,6 +298,7 @@ public class DatabaseSchema {
                 )
                 """);
 
+        // Maps passengers to physical seats for their selected journey segments.
         statement.execute("""
                 CREATE TABLE IF NOT EXISTS Reservation_Seat_Allocations (
                     allocation_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -391,11 +409,17 @@ public class DatabaseSchema {
                 """);
 
         // A return schedule must reference a valid outbound journey.
-        // The outbound journey must be shorter than 12 hours.
+        // The outbound journey must have a recorded terminal arrival time.
         // The return must depart at least two hours after terminal arrival.
+        // Full date-time values support journeys continuing into the next day.
+
+        // Recreate this trigger so updated validation rules apply to
+        // databases where the trigger was already created.
+        statement.execute(
+                "DROP TRIGGER IF EXISTS trg_validate_return_schedule");
+
         statement.execute("""
-                CREATE TRIGGER IF NOT EXISTS
-                    trg_validate_return_schedule
+                CREATE TRIGGER trg_validate_return_schedule
                 BEFORE INSERT ON Train_Schedules
                 WHEN NEW.direction = 'RETURN'
                 BEGIN
@@ -431,30 +455,6 @@ public class DatabaseSchema {
                         THEN RAISE(
                             ABORT,
                             'Outbound terminal arrival time is required.'
-                        )
-                    END;
-
-                    SELECT CASE
-                        WHEN (
-                            SELECT (
-                                julianday(stop.arrival_datetime)
-                                - julianday(outbound.departure_datetime)
-                            ) * 24
-                            FROM Train_Schedules outbound
-                            JOIN Schedule_Stops stop
-                              ON stop.schedule_id = outbound.schedule_id
-                            WHERE outbound.schedule_id =
-                                  NEW.return_of_schedule_id
-                              AND stop.stop_sequence = (
-                                  SELECT MAX(last_stop.stop_sequence)
-                                  FROM Schedule_Stops last_stop
-                                  WHERE last_stop.schedule_id =
-                                        outbound.schedule_id
-                              )
-                        ) >= 12
-                        THEN RAISE(
-                            ABORT,
-                            'Return journeys are not allowed for journeys of 12 hours or more.'
                         )
                     END;
 

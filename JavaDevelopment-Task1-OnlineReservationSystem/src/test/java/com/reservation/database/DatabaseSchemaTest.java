@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DatabaseSchemaTest {
 
     @Test
-    void shouldCreateAllSixTables() throws Exception {
+    void shouldCreateAllElevenTables() throws Exception {
 
         try (Connection connection = createConnection()) {
 
@@ -41,38 +41,61 @@ class DatabaseSchemaTest {
             Set<String> expectedTables = Set.of(
                     "Users",
                     "Trains",
+                    "Train_Classes",
+                    "Train_Class_Seats",
+                    "Stations",
+                    "Train_Route_Stations",
                     "Train_Schedules",
-                    "Train_Schedule_Classes",
+                    "Schedule_Stops",
                     "Reservations",
-                    "Reservation_Passengers");
+                    "Reservation_Passengers",
+                    "Reservation_Seat_Allocations");
 
             assertEquals(expectedTables, actualTables);
         }
     }
 
     @Test
-    void shouldCreateScheduleClassesTableWithRequiredColumns()
+    void shouldCreateTrainClassesTableWithRequiredColumns()
             throws Exception {
 
         try (Connection connection = createConnection()) {
 
             DatabaseSchema.createTables(connection);
 
-            Set<String> actualColumns = getColumns(connection, "Train_Schedule_Classes");
+            Set<String> actualColumns = getColumns(connection, "Train_Classes");
 
-            assertTrue(actualColumns.contains("schedule_class_id"));
-            assertTrue(actualColumns.contains("schedule_id"));
+            assertTrue(actualColumns.contains("train_class_id"));
+            assertTrue(actualColumns.contains("train_id"));
             assertTrue(actualColumns.contains("class_type"));
             assertTrue(actualColumns.contains("total_seats"));
-            assertTrue(actualColumns.contains("available_seats"));
-            assertTrue(actualColumns.contains("fare_per_seat"));
+            assertTrue(actualColumns.contains("fare_per_km_paise"));
 
-            assertEquals(6, actualColumns.size());
+            assertEquals(5, actualColumns.size());
         }
     }
 
     @Test
-    void shouldCreateReservationsTableWithScheduleClassReference()
+    void shouldCreateTrainClassSeatsTableWithRequiredColumns()
+            throws Exception {
+
+        try (Connection connection = createConnection()) {
+
+            DatabaseSchema.createTables(connection);
+
+            Set<String> actualColumns = getColumns(
+                    connection, "Train_Class_Seats");
+
+            assertTrue(actualColumns.contains("train_class_seat_id"));
+            assertTrue(actualColumns.contains("train_class_id"));
+            assertTrue(actualColumns.contains("seat_number"));
+
+            assertEquals(3, actualColumns.size());
+        }
+    }
+
+    @Test
+    void shouldCreateReservationsTableWithRequiredColumns()
             throws Exception {
 
         try (Connection connection = createConnection()) {
@@ -81,45 +104,46 @@ class DatabaseSchemaTest {
 
             Set<String> actualColumns = getColumns(connection, "Reservations");
 
-            assertTrue(actualColumns.contains("reservation_id"));
-            assertTrue(actualColumns.contains("pnr"));
-            assertTrue(actualColumns.contains("user_id"));
-            assertTrue(actualColumns.contains("schedule_class_id"));
-            assertTrue(actualColumns.contains("booking_date"));
-            assertTrue(actualColumns.contains("passenger_count"));
-            assertTrue(actualColumns.contains("total_fare"));
-            assertTrue(actualColumns.contains("status"));
+            Set<String> expectedColumns = Set.of(
+                    "reservation_id",
+                    "pnr",
+                    "user_id",
+                    "schedule_id",
+                    "train_class_id",
+                    "boarding_station_id",
+                    "destination_station_id",
+                    "booking_date",
+                    "passenger_count",
+                    "distance_km",
+                    "total_fare_paise",
+                    "status");
 
-            // Schedule ID is derived through Train_Schedule_Classes.
-            assertFalse(actualColumns.contains("schedule_id"));
-
-            assertEquals(8, actualColumns.size());
+            assertEquals(expectedColumns, actualColumns);
         }
     }
 
     @Test
-    void shouldCreatePassengerTableWithDateOfBirthAndScheduleClass()
+    void shouldCreatePassengerTableWithDateOfBirth()
             throws Exception {
 
         try (Connection connection = createConnection()) {
 
             DatabaseSchema.createTables(connection);
 
-            Set<String> actualColumns = getColumns(connection, "Reservation_Passengers");
-
-            assertTrue(actualColumns.contains("date_of_birth"));
-            assertFalse(actualColumns.contains("age"));
+            Set<String> actualColumns = getColumns(
+                    connection, "Reservation_Passengers");
 
             assertTrue(actualColumns.contains("passenger_id"));
             assertTrue(actualColumns.contains("reservation_id"));
-            assertTrue(actualColumns.contains("schedule_class_id"));
             assertTrue(actualColumns.contains("passenger_name"));
+            assertTrue(actualColumns.contains("date_of_birth"));
             assertTrue(actualColumns.contains("gender"));
-            assertTrue(actualColumns.contains("seat_number"));
 
+            assertFalse(actualColumns.contains("age"));
             assertFalse(actualColumns.contains("schedule_id"));
+            assertFalse(actualColumns.contains("schedule_class_id"));
 
-            assertEquals(7, actualColumns.size());
+            assertEquals(5, actualColumns.size());
 
             // Verify that foreign-key enforcement is enabled.
             try (Statement statement = connection.createStatement();
