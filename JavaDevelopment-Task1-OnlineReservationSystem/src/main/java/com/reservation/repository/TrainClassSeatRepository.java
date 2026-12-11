@@ -35,6 +35,35 @@ public class TrainClassSeatRepository {
         }
     }
 
+    // Add one physical seat using an existing transaction connection.
+    public boolean addSeat(
+            Connection connection,
+            TrainClassSeat seat) throws SQLException {
+
+        String sql = """
+                INSERT INTO Train_Class_Seats (
+                    train_class_id,
+                    seat_number
+                )
+                VALUES (?, ?)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, seat.getTrainClassId());
+            statement.setString(2, seat.getSeatNumber());
+
+            int affectedRows = statement.executeUpdate();
+
+            if (affectedRows != 1) {
+                throw new SQLException(
+                        "Failed to insert physical seat.");
+            }
+
+            return true;
+        }
+    }
+
     // Retrieve all physical seats belonging to a train class.
     public List<TrainClassSeat> getSeatsByTrainClassId(int trainClassId)
             throws SQLException {

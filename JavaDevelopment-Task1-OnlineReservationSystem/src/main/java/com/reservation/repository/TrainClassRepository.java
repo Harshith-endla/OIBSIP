@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,6 +38,49 @@ public class TrainClassRepository {
 
             return statement.executeUpdate() == 1;
         }
+    }
+
+    // Add a class configuration using an existing transaction connection.
+    // Returns the generated train_class_id.
+    public int addTrainClass(
+            Connection connection,
+            TrainClass trainClass) throws SQLException {
+
+        String sql = """
+                INSERT INTO Train_Classes (
+                    train_id,
+                    class_type,
+                    total_seats,
+                    fare_per_km_paise
+                )
+                VALUES (?, ?, ?, ?)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(
+                sql, Statement.RETURN_GENERATED_KEYS)) {
+
+            statement.setInt(1, trainClass.getTrainId());
+            statement.setString(2, trainClass.getClassType());
+            statement.setInt(3, trainClass.getTotalSeats());
+            statement.setLong(4, trainClass.getFarePerKmPaise());
+
+            int affectedRows = statement.executeUpdate();
+
+            if (affectedRows != 1) {
+                throw new SQLException(
+                        "Failed to insert train class configuration.");
+            }
+
+            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
+
+                if (generatedKeys.next()) {
+                    return generatedKeys.getInt(1);
+                }
+            }
+        }
+
+        throw new SQLException(
+                "Failed to retrieve the generated train class ID.");
     }
 
     // Check whether a class type already exists for a train.

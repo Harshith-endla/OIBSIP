@@ -3,6 +3,7 @@ package com.reservation.ui;
 
 import com.reservation.constants.UserRole;
 import com.reservation.model.Train;
+import com.reservation.model.TrainClass;
 import com.reservation.model.User;
 import com.reservation.service.TrainService;
 
@@ -10,10 +11,17 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.SQLException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.sql.SQLException;
 
 public class ManageTrainsFrame extends JFrame {
+
+    private static final String[] VALID_CLASS_TYPES = {
+            "1A", "2A", "3A", "3E", "SL", "CC",
+            "EC", "2S", "FC", "EA", "EV", "VS"
+    };
 
     private final User user;
     private final TrainService trainService;
@@ -143,72 +151,302 @@ public class ManageTrainsFrame extends JFrame {
         }
     }
 
-    // Opens a form to add a new train.
+    // Opens a form to add a train with multiple class configurations.
     private void addTrain() {
 
         JTextField numberField = new JTextField();
         JTextField nameField = new JTextField();
 
-        Object[] fields = {
-                "Train Number:", numberField,
-                "Train Name:", nameField
+        JComboBox<String> classTypeComboBox = new JComboBox<>(VALID_CLASS_TYPES);
+
+        JTextField seatsField = new JTextField();
+        JTextField fareField = new JTextField();
+
+        List<TrainClass> pendingClasses = new ArrayList<>();
+
+        String[] classColumns = {
+                "Class Type",
+                "Total Seats",
+                "Fare per KM (₹)"
         };
 
-        int choice = JOptionPane.showConfirmDialog(
+        DefaultTableModel classTableModel = new DefaultTableModel(classColumns, 0) {
+
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        JTable classTable = new JTable(classTableModel);
+        classTable.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION);
+        classTable.setRowHeight(24);
+
+        JScrollPane classScrollPane = new JScrollPane(classTable);
+        classScrollPane.setPreferredSize(new Dimension(580, 140));
+
+        JPanel trainDetailsPanel = new JPanel(
+                new GridLayout(2, 2, 10, 8));
+        trainDetailsPanel.setBackground(Color.WHITE);
+
+        trainDetailsPanel.add(new JLabel("Train Number:"));
+        trainDetailsPanel.add(numberField);
+        trainDetailsPanel.add(new JLabel("Train Name:"));
+        trainDetailsPanel.add(nameField);
+
+        JPanel classEntryPanel = new JPanel(
+                new GridLayout(2, 3, 10, 8));
+        classEntryPanel.setBackground(Color.WHITE);
+
+        classEntryPanel.add(new JLabel("Class Type:"));
+        classEntryPanel.add(new JLabel("Total Seats:"));
+        classEntryPanel.add(new JLabel("Fare per KM (₹):"));
+
+        classEntryPanel.add(classTypeComboBox);
+        classEntryPanel.add(seatsField);
+        classEntryPanel.add(fareField);
+
+        JButton addClassButton = new JButton("Add Class");
+        JButton removeClassButton = new JButton("Remove Selected Class");
+
+        JPanel classActionPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 8, 5));
+        classActionPanel.setBackground(Color.WHITE);
+
+        classActionPanel.add(addClassButton);
+        classActionPanel.add(removeClassButton);
+
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 12));
+        mainPanel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        mainPanel.setBackground(Color.WHITE);
+
+        JPanel topPanel = new JPanel(new BorderLayout(8, 12));
+        topPanel.setBackground(Color.WHITE);
+
+        JLabel trainDetailsLabel = new JLabel("TRAIN DETAILS");
+        trainDetailsLabel.setFont(
+                new Font("Arial", Font.BOLD, 14));
+
+        topPanel.add(trainDetailsLabel, BorderLayout.NORTH);
+        topPanel.add(trainDetailsPanel, BorderLayout.CENTER);
+
+        JPanel classPanel = new JPanel(new BorderLayout(8, 8));
+        classPanel.setBackground(Color.WHITE);
+
+        JLabel classLabel = new JLabel("TRAIN CLASS CONFIGURATIONS");
+        classLabel.setFont(
+                new Font("Arial", Font.BOLD, 14));
+
+        classPanel.add(classLabel, BorderLayout.NORTH);
+        classPanel.add(classEntryPanel, BorderLayout.CENTER);
+        classPanel.add(classActionPanel, BorderLayout.SOUTH);
+
+        JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
+        bottomPanel.setBackground(Color.WHITE);
+
+        bottomPanel.add(classScrollPane, BorderLayout.CENTER);
+
+        JLabel instructionLabel = new JLabel(
+                "Add at least one class before saving the train.");
+        instructionLabel.setFont(
+                new Font("Arial", Font.ITALIC, 11));
+
+        bottomPanel.add(instructionLabel, BorderLayout.SOUTH);
+
+        JPanel contentPanel = new JPanel(new BorderLayout(10, 15));
+        contentPanel.setBackground(Color.WHITE);
+
+        contentPanel.add(topPanel, BorderLayout.NORTH);
+        contentPanel.add(classPanel, BorderLayout.CENTER);
+        contentPanel.add(bottomPanel, BorderLayout.SOUTH);
+
+        mainPanel.add(contentPanel, BorderLayout.CENTER);
+
+        JDialog dialog = new JDialog(
                 this,
-                fields,
                 "Add New Train",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
+                true);
 
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
+        JButton saveButton = new JButton("Save Train");
+        JButton cancelButton = new JButton("Cancel");
 
-        try {
+        JPanel dialogButtonPanel = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT));
 
-            // Check for an existing train number before insertion.
-            if (trainService.isTrainNumberAlreadyUsed(
-                    numberField.getText())) {
+        dialogButtonPanel.add(saveButton);
+        dialogButtonPanel.add(cancelButton);
+
+        mainPanel.add(dialogButtonPanel, BorderLayout.SOUTH);
+
+        // Add a class configuration to the pending list and table.
+        addClassButton.addActionListener(e -> {
+
+            try {
+
+                String classType = classTypeComboBox.getSelectedItem().toString();
+
+                int totalSeats = Integer.parseInt(
+                        seatsField.getText().trim());
+
+                BigDecimal fare = new BigDecimal(
+                        fareField.getText().trim());
+
+                long farePerKmPaise = fare
+                        .movePointRight(2)
+                        .longValueExact();
+
+                if (totalSeats <= 0) {
+                    throw new IllegalArgumentException(
+                            "Total seats must be greater than zero.");
+                }
+
+                if (farePerKmPaise < 0) {
+                    throw new IllegalArgumentException(
+                            "Fare per kilometre cannot be negative.");
+                }
+
+                // Prevent duplicate class types in the same train form.
+                for (TrainClass existingClass : pendingClasses) {
+
+                    if (existingClass.getClassType()
+                            .equals(classType)) {
+
+                        throw new IllegalArgumentException(
+                                "This class type has already been added.");
+                    }
+                }
+
+                pendingClasses.add(new TrainClass(
+                        0,
+                        classType,
+                        totalSeats,
+                        farePerKmPaise));
+
+                classTableModel.addRow(new Object[] {
+                        classType,
+                        totalSeats,
+                        BigDecimal.valueOf(
+                                farePerKmPaise, 2).toPlainString()
+                });
+
+                seatsField.setText("");
+                fareField.setText("");
 
                 JOptionPane.showMessageDialog(
-                        this,
-                        "A train with this train number already exists.",
-                        "Duplicate Train Number",
+                        dialog,
+                        "Class added successfully.",
+                        "Class Added",
+                        JOptionPane.INFORMATION_MESSAGE);
+
+            } catch (NumberFormatException e1) {
+
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Enter a valid whole number for seats and a valid fare.",
+                        "Invalid Class Details",
+                        JOptionPane.WARNING_MESSAGE);
+
+            } catch (ArithmeticException e1) {
+
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Fare must contain no more than two decimal places.",
+                        "Invalid Fare",
+                        JOptionPane.WARNING_MESSAGE);
+
+            } catch (IllegalArgumentException e1) {
+
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        e1.getMessage(),
+                        "Invalid Class Details",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+        });
+
+        // Remove the selected class configuration.
+        removeClassButton.addActionListener(e -> {
+
+            int selectedRow = classTable.getSelectedRow();
+
+            if (selectedRow == -1) {
+
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Please select a class to remove.",
+                        "No Class Selected",
                         JOptionPane.WARNING_MESSAGE);
 
                 return;
             }
 
-            boolean added = trainService.addTrain(
-                    numberField.getText(),
-                    nameField.getText());
+            int modelRow = classTable.convertRowIndexToModel(selectedRow);
 
-            if (added) {
+            pendingClasses.remove(modelRow);
+            classTableModel.removeRow(modelRow);
+        });
+
+        // Save the complete train configuration in one transaction.
+        saveButton.addActionListener(e -> {
+
+            if (pendingClasses.isEmpty()) {
 
                 JOptionPane.showMessageDialog(
-                        this,
-                        "Train added successfully.",
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
+                        dialog,
+                        "Please add at least one train class.",
+                        "Train Class Required",
+                        JOptionPane.WARNING_MESSAGE);
 
-                loadTrains();
+                return;
             }
 
-        } catch (IllegalArgumentException e) {
+            try {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    e.getMessage(),
-                    "Invalid Train Details",
-                    JOptionPane.WARNING_MESSAGE);
+                boolean added = trainService.addTrainWithClasses(
+                        numberField.getText(),
+                        nameField.getText(),
+                        pendingClasses);
 
-        } catch (SQLException e) {
+                if (added) {
 
-            showError(
-                    "Unable to add train. Check whether the train number already exists.",
-                    e);
-        }
+                    JOptionPane.showMessageDialog(
+                            dialog,
+                            "Train, class configurations and physical seats "
+                                    + "added successfully.",
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE);
+
+                    dialog.dispose();
+                    loadTrains();
+                }
+
+            } catch (IllegalArgumentException e1) {
+
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        e1.getMessage(),
+                        "Invalid Train Details",
+                        JOptionPane.WARNING_MESSAGE);
+
+            } catch (SQLException e1) {
+
+                showError(
+                        "Unable to add the train and its class configurations. "
+                                + "The transaction was rolled back.",
+                        e1);
+            }
+        });
+
+        cancelButton.addActionListener(e -> dialog.dispose());
+
+        dialog.setContentPane(mainPanel);
+        dialog.setDefaultCloseOperation(
+                JDialog.DISPOSE_ON_CLOSE);
+        dialog.setSize(680, 520);
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
     }
 
     // Opens a form to update the selected train.

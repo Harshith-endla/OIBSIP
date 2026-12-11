@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +29,41 @@ public class TrainRepository {
             statement.setString(2, train.getTrainName());
 
             return statement.executeUpdate() == 1;
+        }
+    }
+
+    // Add a train using an existing transaction connection.
+    // Returns the generated train ID.
+    public int addTrain(Connection connection, Train train)
+            throws SQLException {
+
+        String sql = """
+                INSERT INTO Trains (train_number, train_name)
+                VALUES (?, ?)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(
+                sql, Statement.RETURN_GENERATED_KEYS)) {
+
+            statement.setString(1, train.getTrainNumber());
+            statement.setString(2, train.getTrainName());
+
+            int affectedRows = statement.executeUpdate();
+
+            if (affectedRows != 1) {
+                throw new SQLException(
+                        "Unable to insert train details.");
+            }
+
+            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
+
+                if (generatedKeys.next()) {
+                    return generatedKeys.getInt(1);
+                }
+            }
+
+            throw new SQLException(
+                    "Train was inserted, but its generated ID could not be retrieved.");
         }
     }
 

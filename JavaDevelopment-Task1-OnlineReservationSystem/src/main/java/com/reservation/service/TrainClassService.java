@@ -237,7 +237,7 @@ public class TrainClassService {
     }
 
     // Validate train class details.
-    private String validateClassDetails(
+    String validateClassDetails(
             int trainId,
             String classType,
             int totalSeats,
