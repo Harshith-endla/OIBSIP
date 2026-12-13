@@ -34,7 +34,7 @@ public class DatabaseSchema {
             createScheduleTables(statement);
             createReservationTables(statement);
             createTriggers(statement);
-            createAdditionalTriggers(statement);
+            createBusinessRuleValidationTriggers(statement);
         }
     }
 
@@ -629,7 +629,7 @@ public class DatabaseSchema {
                 """);
     }
 
-    private static void createAdditionalTriggers(Statement statement)
+    private static void createBusinessRuleValidationTriggers(Statement statement)
             throws SQLException {
 
         /*
