@@ -1,12 +1,14 @@
 
 package com.reservation.service;
 
+import com.reservation.database.DatabaseConnection;
 import com.reservation.model.Train;
 import com.reservation.model.TrainClass;
 import com.reservation.repository.TrainClassRepository;
 import com.reservation.repository.TrainRepository;
 import com.reservation.util.ValidationUtil;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
@@ -20,6 +22,12 @@ public class TrainClassService {
     private final TrainClassRepository trainClassRepository;
     private final TrainRepository trainRepository;
     private final TrainClassSeatService seatService;
+    private final ConnectionProvider connectionProvider;
+
+    @FunctionalInterface
+    public interface ConnectionProvider {
+        Connection getConnection() throws SQLException;
+    }
 
     public TrainClassService() {
         this(
@@ -31,7 +39,6 @@ public class TrainClassService {
     public TrainClassService(
             TrainClassRepository trainClassRepository,
             TrainRepository trainRepository) {
-
         this(
                 trainClassRepository,
                 trainRepository,
@@ -42,28 +49,43 @@ public class TrainClassService {
             TrainClassRepository trainClassRepository,
             TrainRepository trainRepository,
             TrainClassSeatService seatService) {
+        this(
+                trainClassRepository,
+                trainRepository,
+                seatService,
+                DatabaseConnection::getConnection);
+    }
+
+    public TrainClassService(
+            TrainClassRepository trainClassRepository,
+            TrainRepository trainRepository,
+            TrainClassSeatService seatService,
+            ConnectionProvider connectionProvider) {
 
         if (trainClassRepository == null) {
             throw new IllegalArgumentException(
                     "Train class repository cannot be null.");
         }
-
         if (trainRepository == null) {
             throw new IllegalArgumentException(
                     "Train repository cannot be null.");
         }
-
         if (seatService == null) {
             throw new IllegalArgumentException(
                     "Train class seat service cannot be null.");
+        }
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
         }
 
         this.trainClassRepository = trainClassRepository;
         this.trainRepository = trainRepository;
         this.seatService = seatService;
+        this.connectionProvider = connectionProvider;
     }
 
-    // Add a class configuration and generate its physical seats.
+    // Add a class configuration and generate its physical seats transactionally.
     public boolean addTrainClass(
             int trainId,
             String classType,
@@ -77,7 +99,6 @@ public class TrainClassService {
                 farePerKmPaise);
 
         Train train = trainRepository.getTrainById(trainId);
-
         if (train == null) {
             throw new IllegalArgumentException(
                     "Selected train does not exist.");
@@ -85,7 +106,6 @@ public class TrainClassService {
 
         if (trainClassRepository.existsByTrainIdAndClassType(
                 trainId, normalizedClassType)) {
-
             throw new IllegalArgumentException(
                     "This class type is already configured for the selected train.");
         }
@@ -96,40 +116,35 @@ public class TrainClassService {
                 totalSeats,
                 farePerKmPaise);
 
-        boolean added = trainClassRepository.addTrainClass(trainClass);
+        try (Connection connection = connectionProvider.getConnection()) {
+            connection.setAutoCommit(false);
 
-        if (!added) {
-            return false;
-        }
+            try {
+                int trainClassId = trainClassRepository.addTrainClass(
+                        connection,
+                        trainClass);
 
-        TrainClass savedClass = null;
+                seatService.generateSeats(
+                        connection,
+                        trainClassId,
+                        totalSeats);
 
-        List<TrainClass> trainClasses = trainClassRepository.getTrainClassesByTrainId(trainId);
+                connection.commit();
+                return true;
 
-        for (TrainClass existingClass : trainClasses) {
-
-            if (existingClass.getClassType()
-                    .equals(normalizedClassType)) {
-
-                savedClass = existingClass;
-                break;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
+                throw e;
             }
         }
-
-        if (savedClass == null) {
-            throw new SQLException(
-                    "Train class was saved, but its ID could not be retrieved.");
-        }
-
-        seatService.generateSeats(savedClass.getTrainClassId());
-
-        return true;
     }
 
     // Retrieve all train class configurations.
-    public List<TrainClass> getAllTrainClasses()
-            throws SQLException {
-
+    public List<TrainClass> getAllTrainClasses() throws SQLException {
         return trainClassRepository.getAllTrainClasses();
     }
 
@@ -138,12 +153,10 @@ public class TrainClassService {
             throws SQLException {
 
         if (!ValidationUtil.isValidId(trainId)) {
-            throw new IllegalArgumentException(
-                    "Invalid train ID.");
+            throw new IllegalArgumentException("Invalid train ID.");
         }
 
         Train train = trainRepository.getTrainById(trainId);
-
         if (train == null) {
             throw new IllegalArgumentException(
                     "Selected train does not exist.");
@@ -157,14 +170,13 @@ public class TrainClassService {
             throws SQLException {
 
         if (!ValidationUtil.isValidId(trainClassId)) {
-            throw new IllegalArgumentException(
-                    "Invalid train class ID.");
+            throw new IllegalArgumentException("Invalid train class ID.");
         }
 
         return trainClassRepository.getTrainClassById(trainClassId);
     }
 
-    // Update an existing train class configuration.
+    // Update a train class and synchronize its physical seats transactionally.
     public boolean updateTrainClass(
             int trainClassId,
             int trainId,
@@ -173,8 +185,7 @@ public class TrainClassService {
             long farePerKmPaise) throws SQLException {
 
         if (!ValidationUtil.isValidId(trainClassId)) {
-            throw new IllegalArgumentException(
-                    "Invalid train class ID.");
+            throw new IllegalArgumentException("Invalid train class ID.");
         }
 
         String normalizedClassType = validateClassDetails(
@@ -183,26 +194,14 @@ public class TrainClassService {
                 totalSeats,
                 farePerKmPaise);
 
-        TrainClass existingClass = trainClassRepository.getTrainClassById(trainClassId);
-
-        if (existingClass == null) {
-            throw new IllegalArgumentException(
-                    "Train class configuration does not exist.");
-        }
-
         Train train = trainRepository.getTrainById(trainId);
-
         if (train == null) {
             throw new IllegalArgumentException(
                     "Selected train does not exist.");
         }
 
-        if (trainClassRepository
-                .existsByTrainIdAndClassTypeExcludingId(
-                        trainId,
-                        normalizedClassType,
-                        trainClassId)) {
-
+        if (trainClassRepository.existsByTrainIdAndClassTypeExcludingId(
+                trainId, normalizedClassType, trainClassId)) {
             throw new IllegalArgumentException(
                     "Another class configuration already uses this class type for the selected train.");
         }
@@ -214,16 +213,52 @@ public class TrainClassService {
                 totalSeats,
                 farePerKmPaise);
 
-        return trainClassRepository.updateTrainClass(updatedClass);
+        try (Connection connection = connectionProvider.getConnection()) {
+            connection.setAutoCommit(false);
+
+            try {
+                TrainClass existingClass = trainClassRepository.getTrainClassById(
+                        connection,
+                        trainClassId);
+
+                if (existingClass == null) {
+                    throw new IllegalArgumentException(
+                            "Train class configuration does not exist.");
+                }
+
+                seatService.synchronizeSeatCapacity(
+                        connection,
+                        trainClassId,
+                        totalSeats);
+
+                boolean updated = trainClassRepository.updateTrainClass(
+                        connection,
+                        updatedClass);
+
+                if (!updated) {
+                    throw new SQLException(
+                            "Train class configuration could not be updated.");
+                }
+
+                connection.commit();
+                return true;
+
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
+                throw e;
+            }
+        }
     }
 
     // Delete a train class configuration.
-    public boolean deleteTrainClass(int trainClassId)
-            throws SQLException {
+    public boolean deleteTrainClass(int trainClassId) throws SQLException {
 
         if (!ValidationUtil.isValidId(trainClassId)) {
-            throw new IllegalArgumentException(
-                    "Invalid train class ID.");
+            throw new IllegalArgumentException("Invalid train class ID.");
         }
 
         TrainClass trainClass = trainClassRepository.getTrainClassById(trainClassId);

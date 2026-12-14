@@ -228,9 +228,49 @@ public class TrainClassRepository {
         return null;
     }
 
+    // Retrieve a class configuration using an existing transaction connection.
+    public TrainClass getTrainClassById(
+            Connection connection,
+            int trainClassId) throws SQLException {
+
+        String sql = """
+                SELECT train_class_id,
+                       train_id,
+                       class_type,
+                       total_seats,
+                       fare_per_km_paise
+                FROM Train_Classes
+                WHERE train_class_id = ?
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, trainClassId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+
+                if (resultSet.next()) {
+                    return mapTrainClass(resultSet);
+                }
+            }
+        }
+
+        return null;
+    }
+
     // Update an existing train class configuration.
     public boolean updateTrainClass(TrainClass trainClass)
             throws SQLException {
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+            return updateTrainClass(connection, trainClass);
+        }
+    }
+
+    // Update a train class using an existing transaction connection.
+    public boolean updateTrainClass(
+            Connection connection,
+            TrainClass trainClass) throws SQLException {
 
         String sql = """
                 UPDATE Train_Classes
@@ -241,8 +281,7 @@ public class TrainClassRepository {
                 WHERE train_class_id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, trainClass.getTrainId());
             statement.setString(2, trainClass.getClassType());
