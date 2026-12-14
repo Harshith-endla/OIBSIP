@@ -233,6 +233,7 @@ The application contains 11 tables:
 ### Entity Relationship Diagram (ERD)
 
 The following ERD represents the relationships between the 11 database tables.
+
 <img width="3849" height="3080" alt="online-reservation-erd" src="https://github.com/user-attachments/assets/d01268f4-698c-4fe4-9c97-211535c1f8a4" />
 
 
