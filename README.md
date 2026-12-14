@@ -1,66 +1,82 @@
-# 🚀 Oasis Infobyte — SIP (Student Internship Program)
+# Oasis Infobyte — Student Internship Program (OIBSIP)
 
-## 📌 Repository Overview: `OIBSIP`
+## Repository Overview
 
-- **Intern Name:** Harshith Varma Endla
-- **Assigned Track:** Java Development
-- **Organization:** [Oasis Infobyte](https://oasisinfobyte.com/)
-- **GitHub Repository:** [Harshith-endla/OIBSIP](https://github.com/Harshith-endla/OIBSIP)
+This repository contains the Java Development projects completed as part of the **Oasis Infobyte Student Internship Program**.
 
----
-
-## 📂 Completed Projects Summary
-
-| **Task**   | **Project Title**                                                             | **Domain**                              | **Tech Stack**                                | **Status**   | **Project Link**                                                                                                 |
-| ---------- | ----------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| **Task 1** | [Online Reservation System](./JavaDevelopment-Task1-OnlineReservationSystem/) | Desktop Application Development         | Java 21, Swing, JDBC, SQLite, Maven, JUnit 5  | ✅ Completed | [View Project](https://github.com/Harshith-endla/OIBSIP/tree/main/JavaDevelopment-Task1-OnlineReservationSystem) |
-| **Task 3** | [ATM Interface](./JavaDevelopment-Task3-ATMInterface/)                        | Core Java & Object-Oriented Programming | Java 21, OOP, Collections, File Serialization | ✅ Completed | [View Project](https://github.com/Harshith-endla/OIBSIP/tree/main/JavaDevelopment-Task3-ATMInterface)            |
+| Detail            | Information                                                       |
+| ----------------- | ----------------------------------------------------------------- |
+| Intern            | Harshith Varma Endla                                              |
+| Internship Track  | Java Development                                                  |
+| Organization      | [Oasis Infobyte](https://oasisinfobyte.com/)                      |
+| GitHub Repository | [Harshith-endla/OIBSIP](https://github.com/Harshith-endla/OIBSIP) |
 
 ---
 
-## 🛠️ Repository Structure
+## Completed Projects
+
+| Task   | Project                                                                       | Description                                                                                                                      | Technologies                                  | Status    |
+| ------ | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | --------- |
+| Task 1 | [Online Reservation System](./JavaDevelopment-Task1-OnlineReservationSystem/) | A desktop application for managing train reservations, including user authentication, booking, ticket viewing, and cancellation. | Java 21, Swing, JDBC, SQLite, Maven, JUnit 5  | Completed |
+| Task 3 | [ATM Interface](./JavaDevelopment-Task3-ATMInterface/)                        | A Java-based ATM application demonstrating account operations, authentication, transactions, and transaction history.            | Java 21, OOP, Collections, File Serialization | Completed |
+
+### Project Documentation
+
+Each project has its own README containing its overview, implementation details, and instructions.
+
+- [Task 1 — Online Reservation System README](./JavaDevelopment-Task1-OnlineReservationSystem/README.md)
+- [Task 3 — ATM Interface README](./JavaDevelopment-Task3-ATMInterface/README.md)
+
+---
+
+## Repository Structure
 
 ```text
 OIBSIP/
-│
-├── README.md
-│
-├── JavaDevelopment-Task1-OnlineReservationSystem/
-│   ├── README.md
-│   ├── pom.xml
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/
-│   │   │   └── resources/
-│   │   └── test/
-│   │       └── java/
-│   └── database/
-│
-└── JavaDevelopment-Task3-ATMInterface/
-    ├── README.md
-    ├── Main.java
-    ├── Atm.java
-    ├── Bank.java
-    ├── Account.java
-    ├── UserRepository.java
-    ├── AuthenticationService.java
-    ├── Withdraw.java
-    ├── Deposit.java
-    ├── Transfer.java
-    ├── Transaction.java
-    ├── TransactionHistory.java
-    └── MoneyValidator.java
+|
+|-- README.md
+|
+|-- JavaDevelopment-Task1-OnlineReservationSystem/
+|   |-- README.md
+|   |-- pom.xml
+|   |-- src/
+|   |   |-- main/
+|   |   |   |-- java/
+|   |   |   `-- resources/
+|   |   `-- test/
+|   |       `-- java/
+|   `-- database/
+|
+`-- JavaDevelopment-Task3-ATMInterface/
+    |-- README.md
+    |-- Main.java
+    |-- Atm.java
+    |-- Bank.java
+    |-- Account.java
+    |-- UserRepository.java
+    |-- AuthenticationService.java
+    |-- Withdraw.java
+    |-- Deposit.java
+    |-- Transaction.java
+    |-- TransactionHistory.java
+    `-- MoneyValidator.java
 ```
+
+### Folder Organization
+
+- **Task 1:** Uses a Maven-based project structure. Production code, resources, and automated tests are organized under `src/main` and `src/test`.
+- **Task 3:** Contains the Java source files implementing the ATM application.
+- **README.md:** The root documentation provides an overview of the internship repository, while each task README explains its individual project.
 
 ---
 
-## 📜 Evaluation Checklist Compliance
+## Evaluation Checklist
 
-- [x] **Repository Name:** Exactly `OIBSIP` in all caps.
-- [x] **Project Folder Naming:** Projects organized using the Java Development task naming convention.
-- [x] **Comprehensive Documentation:** Individual `README.md` files maintained for each project.
-- [x] **Java Development:** Projects demonstrate practical Java programming and application development.
-- [x] **Version Control:** Source code maintained and tracked using Git and GitHub.
+- [x] Repository named `OIBSIP`.
+- [x] Projects organized using the Java Development task naming convention.
+- [x] Individual README files maintained for the projects.
+- [x] Practical Java programming and application development demonstrated.
+- [x] Source code maintained using Git and GitHub.
 
 ---
 
