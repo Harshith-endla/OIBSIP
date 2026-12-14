@@ -236,6 +236,99 @@ The following ERD represents the relationships between the 11 database tables.
 
 ```mermaid
 erDiagram
+    Users {
+        INTEGER user_id PK
+        TEXT full_name
+        TEXT email UK
+        TEXT phone
+        TEXT password_hash
+        TEXT role
+    }
+
+    Trains {
+        INTEGER train_id PK
+        TEXT train_number UK
+        TEXT train_name
+    }
+
+    Train_Classes {
+        INTEGER train_class_id PK
+        INTEGER train_id FK
+        TEXT class_type
+        INTEGER total_seats
+        INTEGER fare_per_km_paise
+    }
+
+    Train_Class_Seats {
+        INTEGER train_class_seat_id PK
+        INTEGER train_class_id FK
+        TEXT seat_number
+    }
+
+    Stations {
+        INTEGER station_id PK
+        TEXT station_code UK
+        TEXT station_name
+    }
+
+    Train_Route_Stations {
+        INTEGER train_route_station_id PK
+        INTEGER train_id FK
+        INTEGER station_id FK
+        INTEGER stop_sequence
+        INTEGER distance_from_start_km
+    }
+
+    Train_Schedules {
+        INTEGER schedule_id PK
+        INTEGER train_id FK
+        TEXT service_date
+        TEXT direction
+        TEXT departure_datetime
+        INTEGER return_of_schedule_id FK
+    }
+
+    Schedule_Stops {
+        INTEGER schedule_stop_id PK
+        INTEGER schedule_id FK
+        INTEGER station_id FK
+        INTEGER stop_sequence
+        TEXT arrival_datetime
+        TEXT departure_datetime
+    }
+
+    Reservations {
+        INTEGER reservation_id PK
+        TEXT pnr UK
+        INTEGER user_id FK
+        INTEGER schedule_id FK
+        INTEGER train_class_id FK
+        INTEGER boarding_station_id FK
+        INTEGER destination_station_id FK
+        TEXT booking_date
+        INTEGER passenger_count
+        INTEGER distance_km
+        INTEGER total_fare_paise
+        TEXT status
+    }
+
+    Reservation_Passengers {
+        INTEGER passenger_id PK
+        INTEGER reservation_id FK
+        TEXT passenger_name
+        TEXT date_of_birth
+        TEXT gender
+    }
+
+    Reservation_Seat_Allocations {
+        INTEGER allocation_id PK
+        INTEGER passenger_id FK
+        INTEGER schedule_id FK
+        INTEGER train_class_seat_id FK
+        INTEGER boarding_sequence
+        INTEGER destination_sequence
+    }
+
     Users ||--o{ Reservations : makes
 
     Trains ||--o{ Train_Classes : offers
@@ -245,14 +338,15 @@ erDiagram
     Train_Classes ||--o{ Train_Class_Seats : contains
     Train_Classes ||--o{ Reservations : selected_for
 
-    Stations ||--o{ Train_Route_Stations : included_in
-    Stations ||--o{ Schedule_Stops : appears_in
-    Stations ||--o{ Reservations : boarding_or_destination
+    Stations ||--o{ Train_Route_Stations : appears_in_route
+    Stations ||--o{ Schedule_Stops : appears_in_schedule
+    Stations ||--o{ Reservations : boarding_station
+    Stations ||--o{ Reservations : destination_station
 
     Train_Schedules ||--o{ Schedule_Stops : contains
-    Train_Schedules ||--o{ Reservations : booked_for
+    Train_Schedules ||--o{ Reservations : receives
     Train_Schedules ||--o{ Reservation_Seat_Allocations : uses
-    Train_Schedules o|--o| Train_Schedules : outbound_return
+    Train_Schedules ||--o| Train_Schedules : has_return_schedule
 
     Reservations ||--o{ Reservation_Passengers : includes
 
