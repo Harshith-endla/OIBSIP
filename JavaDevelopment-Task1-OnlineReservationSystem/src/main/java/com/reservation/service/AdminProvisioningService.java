@@ -3,7 +3,6 @@ package com.reservation.service;
 import com.reservation.model.User;
 import com.reservation.constants.UserRole;
 import com.reservation.repository.UserRepository;
-import com.reservation.util.EnvironmentConfig;
 import com.reservation.util.ValidationUtil;
 
 import java.security.GeneralSecurityException;
@@ -53,10 +52,10 @@ public class AdminProvisioningService {
     public void provisionAdmin()
             throws SQLException, GeneralSecurityException {
 
-        String name = EnvironmentConfig.get(ADMIN_NAME);
-        String email = EnvironmentConfig.get(ADMIN_EMAIL);
-        String phone = EnvironmentConfig.get(ADMIN_PHONE);
-        String password = EnvironmentConfig.get(ADMIN_PASSWORD);
+        String name = environment.get(ADMIN_NAME);
+        String email = environment.get(ADMIN_EMAIL);
+        String phone = environment.get(ADMIN_PHONE);
+        String password = environment.get(ADMIN_PASSWORD);
 
         boolean allAbsent = name == null
                 && email == null
