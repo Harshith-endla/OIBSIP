@@ -28,7 +28,7 @@ public class AdminDashboardFrame extends JFrame {
     private void initializeUI() {
 
         setTitle("Online Reservation System - Admin Dashboard");
-        setSize(650, 550);
+        setSize(650, 610);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
@@ -59,13 +59,15 @@ public class AdminDashboardFrame extends JFrame {
 
         // Dashboard navigation buttons.
         JPanel buttonPanel = new JPanel(
-                new GridLayout(5, 1, 12, 12));
+                new GridLayout(6, 1, 12, 12));
 
         buttonPanel.setBackground(Color.WHITE);
 
         JButton manageTrainsButton = new JButton("Manage Trains");
 
         JButton manageSchedulesButton = new JButton("Manage Train Schedules");
+
+        JButton manageRoutesButton = new JButton("Manage Stations & Routes");
 
         JButton manageTrainClassesButton = new JButton("Manage Train Classes");
 
@@ -75,6 +77,7 @@ public class AdminDashboardFrame extends JFrame {
 
         JButton[] buttons = {
                 manageTrainsButton,
+                manageRoutesButton,
                 manageSchedulesButton,
                 manageTrainClassesButton,
                 viewReservationsButton,
@@ -97,6 +100,9 @@ public class AdminDashboardFrame extends JFrame {
 
         manageSchedulesButton.addActionListener(
                 e -> openManageSchedules());
+
+        manageRoutesButton.addActionListener(
+                e -> openManageRoutes());
 
         manageTrainClassesButton.addActionListener(
                 e -> openManageTrainClasses());
@@ -123,6 +129,13 @@ public class AdminDashboardFrame extends JFrame {
 
         frame.setVisible(true);
         dispose();
+    }
+
+    // Open station and fixed-route management.
+    private void openManageRoutes() {
+
+        ManageStationsRoutesFrame frame = new ManageStationsRoutesFrame(user);
+        frame.setVisible(true);
     }
 
     // Open train class management.

@@ -11,6 +11,8 @@ import com.reservation.util.ValidationUtil;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -173,6 +175,134 @@ public class ScheduleStopService {
                 departureDatetime);
 
         return scheduleStopRepository.addScheduleStop(scheduleStop);
+    }
+
+    // Validate and replace the complete stop timetable for a schedule.
+    public void configureScheduleStops(
+            int scheduleId,
+            List<ScheduleStop> stops) throws SQLException {
+
+        if (!ValidationUtil.isValidId(scheduleId)) {
+            throw new IllegalArgumentException("Invalid schedule ID.");
+        }
+
+        TrainSchedule schedule = scheduleRepository.getScheduleById(scheduleId);
+
+        if (schedule == null) {
+            throw new IllegalArgumentException(
+                    "Selected schedule does not exist.");
+        }
+
+        List<TrainRouteStation> route = new ArrayList<>(
+                routeStationRepository.getRouteByTrainId(schedule.getTrainId()));
+
+        if (route.size() < 2) {
+            throw new IllegalArgumentException(
+                    "The selected train must have at least two route stations.");
+        }
+
+        if ("RETURN".equals(schedule.getDirection())) {
+            Collections.reverse(route);
+        } else if (!"OUTBOUND".equals(schedule.getDirection())) {
+            throw new IllegalArgumentException("Invalid schedule direction.");
+        }
+
+        validateCompleteStopList(schedule, route, stops);
+        scheduleStopRepository.replaceScheduleStops(scheduleId, stops);
+    }
+
+    private void validateCompleteStopList(
+            TrainSchedule schedule,
+            List<TrainRouteStation> route,
+            List<ScheduleStop> stops) {
+
+        if (stops == null || stops.size() != route.size()) {
+            throw new IllegalArgumentException(
+                    "Every station on the train route must have a schedule stop.");
+        }
+
+        LocalDateTime scheduledDeparture;
+
+        try {
+            scheduledDeparture = LocalDateTime.parse(
+                    schedule.getDepartureDateTime());
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException(
+                    "The schedule departure date-time is invalid.");
+        }
+
+        LocalDateTime previousDeparture = null;
+
+        for (int index = 0; index < stops.size(); index++) {
+
+            ScheduleStop stop = stops.get(index);
+            TrainRouteStation routeStation = route.get(index);
+            int expectedSequence = index + 1;
+            boolean firstStop = index == 0;
+            boolean finalStop = index == stops.size() - 1;
+
+            if (stop == null
+                    || stop.getScheduleId() != schedule.getScheduleId()
+                    || stop.getStationId() != routeStation.getStationId()
+                    || stop.getStopSequence() != expectedSequence) {
+
+                throw new IllegalArgumentException(
+                        "Schedule stop " + expectedSequence
+                                + " does not match the train route.");
+            }
+
+            LocalDateTime arrival = stop.getArrivalDatetime();
+            LocalDateTime departure = stop.getDepartureDatetime();
+
+            if (firstStop && arrival != null) {
+                throw new IllegalArgumentException(
+                        "The first station must not have an arrival time.");
+            }
+
+            if (!firstStop && arrival == null) {
+                throw new IllegalArgumentException(
+                        "Arrival time is required for station "
+                                + expectedSequence + ".");
+            }
+
+            if (finalStop && departure != null) {
+                throw new IllegalArgumentException(
+                        "The final station must not have a departure time.");
+            }
+
+            if (!finalStop && departure == null) {
+                throw new IllegalArgumentException(
+                        "Departure time is required for station "
+                                + expectedSequence + ".");
+            }
+
+            if (firstStop && !scheduledDeparture.equals(departure)) {
+                throw new IllegalArgumentException(
+                        "The first station departure must match the schedule departure.");
+            }
+
+            if (arrival != null
+                    && previousDeparture != null
+                    && arrival.isBefore(previousDeparture)) {
+
+                throw new IllegalArgumentException(
+                        "Arrival at station " + expectedSequence
+                                + " cannot be before the previous departure.");
+            }
+
+            if (arrival != null
+                    && departure != null
+                    && departure.isBefore(arrival)) {
+
+                throw new IllegalArgumentException(
+                        "Departure from station " + expectedSequence
+                                + " cannot be before its arrival.");
+            }
+
+            if (departure != null) {
+                previousDeparture = departure;
+            }
+        }
     }
 
     // Retrieve all stops for a schedule.

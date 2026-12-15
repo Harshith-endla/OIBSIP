@@ -10,6 +10,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +20,16 @@ public class ScheduleStopRepository {
     // Add a station stop to a train schedule.
     public boolean addScheduleStop(ScheduleStop scheduleStop)
             throws SQLException {
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+            return addScheduleStop(connection, scheduleStop);
+        }
+    }
+
+    // Add a station stop using an existing transaction connection.
+    public boolean addScheduleStop(
+            Connection connection,
+            ScheduleStop scheduleStop) throws SQLException {
 
         String sql = """
                 INSERT INTO Schedule_Stops (
@@ -30,8 +42,7 @@ public class ScheduleStopRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setInt(1, scheduleStop.getScheduleId());
             statement.setInt(2, scheduleStop.getStationId());
@@ -48,6 +59,46 @@ public class ScheduleStopRepository {
                     scheduleStop.getDepartureDatetime());
 
             return statement.executeUpdate() == 1;
+        }
+    }
+
+    // Replace every stop for a schedule as one atomic operation.
+    public void replaceScheduleStops(
+            int scheduleId,
+            List<ScheduleStop> stops) throws SQLException {
+
+        String deleteSql = """
+                DELETE FROM Schedule_Stops
+                WHERE schedule_id = ?
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection()) {
+
+            connection.setAutoCommit(false);
+
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+                    statement.setInt(1, scheduleId);
+                    statement.executeUpdate();
+                }
+
+                for (ScheduleStop stop : stops) {
+                    if (!addScheduleStop(connection, stop)) {
+                        throw new SQLException(
+                                "Unable to save schedule stop "
+                                        + stop.getStopSequence() + ".");
+                    }
+                }
+
+                connection.commit();
+
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+
+            } finally {
+                connection.setAutoCommit(true);
+            }
         }
     }
 
@@ -133,21 +184,17 @@ public class ScheduleStopRepository {
             java.time.LocalDateTime dateTime) throws SQLException {
 
         if (dateTime == null) {
-            statement.setNull(parameterIndex, Types.TIMESTAMP);
+            statement.setNull(parameterIndex, Types.VARCHAR);
         } else {
-            statement.setTimestamp(
-                    parameterIndex,
-                    Timestamp.valueOf(dateTime));
+            // SQLite has no native TIMESTAMP type. Store an ISO-8601 string so
+            // both Java and SQLite's datetime functions interpret it reliably.
+            statement.setString(parameterIndex, dateTime.toString());
         }
     }
 
     // Convert a database row into a ScheduleStop object.
     private ScheduleStop mapScheduleStop(ResultSet resultSet)
             throws SQLException {
-
-        Timestamp arrivalTimestamp = resultSet.getTimestamp("arrival_datetime");
-
-        Timestamp departureTimestamp = resultSet.getTimestamp("departure_datetime");
 
         return new ScheduleStop(
                 resultSet.getInt("schedule_stop_id"),
@@ -156,11 +203,33 @@ public class ScheduleStopRepository {
                 resultSet.getString("station_code"),
                 resultSet.getString("station_name"),
                 resultSet.getInt("stop_sequence"),
-                arrivalTimestamp == null
-                        ? null
-                        : arrivalTimestamp.toLocalDateTime(),
-                departureTimestamp == null
-                        ? null
-                        : departureTimestamp.toLocalDateTime());
+                getDateTime(resultSet, "arrival_datetime"),
+                getDateTime(resultSet, "departure_datetime"));
+    }
+
+    // Read ISO text and legacy epoch-millisecond values written by setTimestamp.
+    private LocalDateTime getDateTime(
+            ResultSet resultSet,
+            String columnName) throws SQLException {
+
+        String value = resultSet.getString(columnName);
+
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        try {
+            if (value.matches("-?\\d+")) {
+                return new Timestamp(Long.parseLong(value))
+                        .toLocalDateTime();
+            }
+
+            return LocalDateTime.parse(value.replace(' ', 'T'));
+
+        } catch (NumberFormatException | DateTimeParseException exception) {
+            throw new SQLException(
+                    "Invalid date-time stored in " + columnName + ": " + value,
+                    exception);
+        }
     }
 }

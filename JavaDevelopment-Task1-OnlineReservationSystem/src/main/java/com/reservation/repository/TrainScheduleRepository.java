@@ -9,6 +9,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -163,6 +165,20 @@ public class TrainScheduleRepository {
                     ON ts.train_id = t.train_id
                 WHERE datetime(ts.departure_datetime)
                       >= datetime('now', 'localtime')
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Schedule_Stops stop
+                      WHERE stop.schedule_id = ts.schedule_id
+                  ) >= 2
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Schedule_Stops stop
+                      WHERE stop.schedule_id = ts.schedule_id
+                  ) = (
+                      SELECT COUNT(*)
+                      FROM Train_Route_Stations route
+                      WHERE route.train_id = ts.train_id
+                  )
                 ORDER BY ts.departure_datetime
                 """;
 
@@ -176,6 +192,121 @@ public class TrainScheduleRepository {
         }
 
         return schedules;
+    }
+
+    // Retrieve complete outbound schedules that can be linked to a return.
+    public List<TrainSchedule> getCompletedOutboundSchedulesByTrainId(
+            int trainId) throws SQLException {
+
+        List<TrainSchedule> schedules = new ArrayList<>();
+
+        String sql = """
+                SELECT
+                    ts.schedule_id,
+                    ts.train_id,
+                    ts.service_date,
+                    ts.direction,
+                    ts.departure_datetime,
+                    ts.return_of_schedule_id,
+                    t.train_number,
+                    t.train_name
+                FROM Train_Schedules ts
+                INNER JOIN Trains t
+                    ON ts.train_id = t.train_id
+                WHERE ts.train_id = ?
+                  AND ts.direction = 'OUTBOUND'
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Schedule_Stops stop
+                      WHERE stop.schedule_id = ts.schedule_id
+                  ) >= 2
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Schedule_Stops stop
+                      WHERE stop.schedule_id = ts.schedule_id
+                  ) = (
+                      SELECT COUNT(*)
+                      FROM Train_Route_Stations route
+                      WHERE route.train_id = ts.train_id
+                  )
+                  AND EXISTS (
+                      SELECT 1
+                      FROM Schedule_Stops terminal
+                      WHERE terminal.schedule_id = ts.schedule_id
+                        AND terminal.stop_sequence = (
+                            SELECT MAX(last_stop.stop_sequence)
+                            FROM Schedule_Stops last_stop
+                            WHERE last_stop.schedule_id = ts.schedule_id
+                        )
+                        AND terminal.arrival_datetime IS NOT NULL
+                  )
+                ORDER BY ts.departure_datetime
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, trainId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    schedules.add(mapSchedule(resultSet));
+                }
+            }
+        }
+
+        return schedules;
+    }
+
+    // Retrieve the final arrival time recorded for an outbound schedule.
+    public LocalDateTime getTerminalArrivalDateTime(int scheduleId)
+            throws SQLException {
+
+        String sql = """
+                SELECT arrival_datetime
+                FROM Schedule_Stops
+                WHERE schedule_id = ?
+                ORDER BY stop_sequence DESC
+                LIMIT 1
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, scheduleId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return parseDatabaseDateTime(
+                            resultSet.getString("arrival_datetime"));
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // Accept ISO text plus legacy epoch-millisecond values from older builds.
+    private LocalDateTime parseDatabaseDateTime(String value)
+            throws SQLException {
+
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        try {
+            if (value.matches("-?\\d+")) {
+                return new java.sql.Timestamp(Long.parseLong(value))
+                        .toLocalDateTime();
+            }
+
+            return LocalDateTime.parse(value.replace(' ', 'T'));
+
+        } catch (NumberFormatException | DateTimeParseException exception) {
+            throw new SQLException(
+                    "Invalid terminal arrival date-time: " + value,
+                    exception);
+        }
     }
 
     // Find a schedule using its ID.

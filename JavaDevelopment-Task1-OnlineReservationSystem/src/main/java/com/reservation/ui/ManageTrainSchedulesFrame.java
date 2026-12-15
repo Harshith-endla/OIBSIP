@@ -100,6 +100,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
         buttonPanel.setBackground(Color.WHITE);
 
         JButton addButton = new JButton("Add Schedule");
+        JButton configureStopsButton = new JButton("Configure Stops");
         JButton updateButton = new JButton("Update Schedule");
         JButton deleteButton = new JButton("Delete Schedule");
         JButton refreshButton = new JButton("Refresh");
@@ -107,6 +108,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
         JButton[] buttons = {
                 addButton,
+                configureStopsButton,
                 updateButton,
                 deleteButton,
                 refreshButton,
@@ -123,6 +125,7 @@ public class ManageTrainSchedulesFrame extends JFrame {
         add(mainPanel);
 
         addButton.addActionListener(e -> addSchedule());
+        configureStopsButton.addActionListener(e -> configureStops());
         updateButton.addActionListener(e -> updateSchedule());
         deleteButton.addActionListener(e -> deleteSchedule());
         refreshButton.addActionListener(e -> loadSchedules());
@@ -201,7 +204,8 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
                 JOptionPane.showMessageDialog(
                         this,
-                        "Train schedule added successfully.",
+                        "Train schedule added successfully.\n"
+                                + "Select it and configure its stops before booking.",
                         "Success",
                         JOptionPane.INFORMATION_MESSAGE);
 
@@ -215,6 +219,72 @@ public class ManageTrainSchedulesFrame extends JFrame {
         } catch (SQLException e) {
 
             showError("Unable to add train schedule.", e);
+        }
+    }
+
+    private void configureStops() {
+
+        int selectedRow = scheduleTable.getSelectedRow();
+
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a schedule to configure.",
+                    "No Schedule Selected",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int scheduleId = (int) tableModel.getValueAt(selectedRow, 0);
+
+        TrainSchedule schedule = null;
+
+        try {
+            schedule = scheduleService.getScheduleById(scheduleId);
+
+            if (schedule == null) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Schedule record was not found.",
+                        "Configuration Failed",
+                        JOptionPane.WARNING_MESSAGE);
+                loadSchedules();
+                return;
+            }
+
+            ManageScheduleStopsFrame frame = new ManageScheduleStopsFrame(
+                    user,
+                    schedule);
+
+            frame.setVisible(true);
+
+        } catch (IllegalArgumentException e) {
+
+            if (schedule != null
+                    && e.getMessage() != null
+                    && e.getMessage().startsWith(
+                            "Configure at least two route stations")) {
+
+                int choice = JOptionPane.showConfirmDialog(
+                        this,
+                        "This train does not have a route yet.\n"
+                                + "Configure its stations now?",
+                        "Route Required",
+                        JOptionPane.YES_NO_OPTION,
+                        JOptionPane.QUESTION_MESSAGE);
+
+                if (choice == JOptionPane.YES_OPTION) {
+                    ManageStationsRoutesFrame frame = new ManageStationsRoutesFrame(
+                            user,
+                            schedule.getTrainId());
+                    frame.setVisible(true);
+                }
+            } else {
+                showValidationError(e);
+            }
+
+        } catch (SQLException e) {
+            showError("Unable to configure schedule stops.", e);
         }
     }
 
@@ -580,9 +650,14 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
             TrainSchedule selected = (TrainSchedule) outboundScheduleComboBox.getSelectedItem();
 
-            return selected == null
-                    ? null
-                    : selected.getScheduleId();
+            if (selected == null) {
+                throw new IllegalArgumentException(
+                        "No completed outbound schedule is available. "
+                                + "Configure every outbound stop, including "
+                                + "the terminal arrival time, before adding a return.");
+            }
+
+            return selected.getScheduleId();
         }
 
         private void updateReferenceField() {
@@ -614,7 +689,8 @@ public class ManageTrainSchedulesFrame extends JFrame {
 
                     boolean isSameTrain = schedule.getTrainId() == selectedTrain.getTrainId();
 
-                    boolean isOutbound = "OUTBOUND".equals(schedule.getDirection());
+                    boolean isOutbound = "OUTBOUND".equals(
+                            schedule.getDirection());
 
                     boolean isNotCurrentSchedule = currentScheduleId == null
                             || schedule.getScheduleId() != currentScheduleId;
